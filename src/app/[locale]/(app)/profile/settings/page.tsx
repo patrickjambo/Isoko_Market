@@ -35,6 +35,19 @@ export default async function SettingsPage({ params }: { params: { locale: strin
       <div className="mt-8">
         <PushNotificationCard />
       </div>
+
+      <div className="mt-8 rounded-xl border border-border p-4 text-sm">
+        <p className="font-medium text-foreground">Account &amp; Privacy</p>
+        <p className="mt-1 text-muted-foreground">
+          Need to permanently remove your Zenova account and personal data?
+        </p>
+        <Link
+          href="/delete-account"
+          className="mt-2 inline-block font-medium text-destructive hover:underline"
+        >
+          Delete account &amp; data →
+        </Link>
+      </div>
     </div>
   );
 }
