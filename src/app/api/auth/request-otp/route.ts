@@ -14,6 +14,11 @@ export const POST = route(async (req: NextRequest) => {
   // code) for an unknown email; the client redirects these to Get Started so a
   // new user registers with a goal + name.
   if (mode === 'login') {
+    const reviewEmail = env.PLAY_REVIEW_EMAIL.trim().toLowerCase();
+    if (reviewEmail && env.PLAY_REVIEW_PASSWORD && email === reviewEmail && !forceOtp) {
+      return jsonOk({ ok: true, method: 'password' });
+    }
+
     const existing = await prisma.user.findUnique({
       where: { email },
       select: { id: true, passwordHash: true, role: true },

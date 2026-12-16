@@ -124,6 +124,11 @@ const schema = z.object({
   // sub-roles are then managed in Admin → Roles (env only bootstraps).
   ADMIN_EMAILS: z.string().optional().default(''),
   MODERATOR_EMAILS: z.string().optional().default(''),
+
+  // Dedicated non-admin demo account for Google Play / App Store reviewers
+  // (provides reusable email + password login instead of an expiring OTP).
+  PLAY_REVIEW_EMAIL: z.string().optional().default(''),
+  PLAY_REVIEW_PASSWORD: z.string().optional().default(''),
 }).superRefine((val, ctx) => {
   // Fail fast if an S3/R2 driver is selected without its required config —
   // otherwise public image URLs are built from an empty S3_PUBLIC_URL and silently
