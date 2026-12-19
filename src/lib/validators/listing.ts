@@ -94,6 +94,7 @@ export const draftDataSchema = z.object({
   images: z.array(imagePathSchema).max(6).optional(),
   tags: z.array(z.string().trim().max(40)).max(10).optional(),
   showPhone: z.boolean().optional(),
+  contactInfo: contactSchema.optional(),
   stockQty: z.preprocess(
     (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
     z.number().int().min(0).max(100_000).nullable().optional()

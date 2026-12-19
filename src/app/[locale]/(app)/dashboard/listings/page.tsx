@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Package, Plus, ImageOff, Eye, MessageCircle } from 'lucide-react';
+import { Package, Plus, ImageOff, Eye, MessageCircle, Wrench } from 'lucide-react';
 import type { ListingStatus } from '@prisma/client';
 import { Link } from '@/i18n/routing';
 import { Badge } from '@/components/ui/badge';
@@ -45,11 +45,21 @@ export default async function MyListingsPage({ params }: { params: { locale: str
         icon={Package}
         title={t('myListings')}
         action={
-          <Button asChild variant="accent" size="sm">
-            <Link href="/dashboard/sell">
-              <Plus className="h-4 w-4" /> {t('sell')}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="accent" size="sm">
+              <Link href="/dashboard/sell">
+                <Plus className="h-4 w-4" />{' '}
+                {listings.length > 0 ? t('addAnotherProduct') : t('sell')}
+              </Link>
+            </Button>
+            {listings.length > 0 && (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/dashboard/sell?kind=service">
+                  <Wrench className="h-4 w-4" /> {t('addService')}
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
 

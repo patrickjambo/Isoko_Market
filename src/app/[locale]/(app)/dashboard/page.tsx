@@ -8,9 +8,13 @@ import {
   MessageCircle,
   ArrowRight,
   Banknote,
+  Plus,
+  Wrench,
+  Settings,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from '@/i18n/routing';
+import { Button } from '@/components/ui/button';
 import { requireWorkspace } from '@/lib/workspace-guard';
 import { getUnreadMessageCount } from '@/lib/queries';
 import { getSellerInsights } from '@/lib/seller-insights';
@@ -35,12 +39,35 @@ export default async function SellerHome({ params }: { params: { locale: string 
   ]);
 
   const interest = insights.viewsTotal + insights.messagesThisWeek;
+  const hasListings = insights.activeCount > 0 || insights.soldThisMonth > 0;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t('greeting', { name: user.fullName.split(' ')[0]! })}</h1>
-        <p className="text-sm text-muted-foreground">{t('homeSubtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{t('greeting', { name: user.fullName.split(' ')[0]! })}</h1>
+          <p className="text-sm text-muted-foreground">{t('homeSubtitle')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="accent" size="sm">
+            <Link href="/dashboard/sell">
+              <Plus className="h-4 w-4" />
+              {hasListings ? t('addAnotherProduct') : t('addFirstProduct')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/sell?kind=service">
+              <Wrench className="h-4 w-4" />
+              {t('addService')}
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/profile/settings">
+              <Settings className="h-4 w-4" />
+              {t('sellerProfileLink')}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

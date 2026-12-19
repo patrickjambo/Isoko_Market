@@ -11,6 +11,7 @@ import { emitAdmin } from '@/lib/admin-realtime';
 import { notifyMatchingListingAlerts } from '@/lib/listing-alert';
 import { rateLimit } from '@/lib/rate-limit';
 import { queueListingImageIndexing } from '@/lib/index-listing-images';
+import { persistInitialSellerDefaults } from '@/lib/seller-defaults';
 
 /** GET /api/listings — public, filtered search (also used by the mobile app). */
 export const GET = route(async (req: NextRequest) => {
@@ -59,6 +60,12 @@ export const POST = route(async (req: NextRequest) => {
   if (user.role === 'BUYER') {
     await prisma.user.update({ where: { id: user.id }, data: { role: 'SELLER' } });
   }
+  await persistInitialSellerDefaults(user, {
+    location: input.location,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    contactInfo: input.contactInfo,
+  });
 
   try {
     await emitAdmin('listing.created', `New listing: ${input.title}`);

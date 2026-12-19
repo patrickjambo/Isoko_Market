@@ -68,7 +68,25 @@
     "detectingLocation": "Detecting your location…",
     "locPrecise": "Exact location set (±{m} m)",
     "locApprox": "Approximate location (±{m} m). On a laptop this is normal — drag the pin below to your exact spot, or post from your phone for automatic GPS.",
-    "locSet": "Location set — drag the pin below if it isn’t exact."
+    "locSet": "Location set — drag the pin below if it isn’t exact.",
+    "useSavedLocation": "Use saved location",
+    "usingSavedLocationNote": "Using your saved seller location.",
+    "selectManually": "Select location manually",
+    "locOutsideRwanda": "Detected location appears outside Rwanda.",
+    "locManualFallback": "You can select or type your location manually below.",
+    "locCountry": "Country",
+    "locOtherCountry": "Other country",
+    "locCountryName": "Country name",
+    "locProvince": "Province",
+    "locPickProvince": "Select province…",
+    "locDistrict": "District",
+    "locPickDistrict": "Select district…",
+    "locPickProvinceFirst": "Pick province first",
+    "locSector": "Sector (optional)",
+    "locPickSectorOptional": "Select sector (optional)…",
+    "locSectorPlaceholder": "Type sector name",
+    "locCellVillage": "Cell or village (optional)",
+    "locCellPlaceholder": "e.g. Nyabikenke, Kimihurura"
   },
   "nav": {
     "home": "Home",
@@ -721,7 +739,12 @@
     "openPositions": "Open positions",
     "payoutKindLabel": "Payout type",
     "payoutKindPhone": "Phone number",
-    "payoutKindCode": "MoMo code"
+    "payoutKindCode": "MoMo code",
+    "contactPhoneLabel": "Primary contact phone (optional)",
+    "contactPhoneHint": "Reused automatically when you publish new listings.",
+    "accountEmailLabel": "Account email",
+    "accountEmailHint": "Used for login and buyer contact defaults.",
+    "defaultLocationLabel": "Default business location"
   },
   "verification": {
     "title": "Get verified",
@@ -1147,7 +1170,12 @@
     "dashboard": "Seller dashboard",
     "cardSales": "Sales",
     "salesSummary": "{completed} completed · {pending} in progress",
-    "requests": "Requests"
+    "requests": "Requests",
+    "addAnotherProduct": "Add Another Product",
+    "addFirstProduct": "Add Product",
+    "addService": "Offer a Service",
+    "addAnotherShort": "Add Another Product / Service",
+    "sellerProfileLink": "Seller profile"
   },
   "sell": {
     "title": "Sell an item",
@@ -1223,7 +1251,13 @@
     "stockQtyHint": "How many units do you have? Leave blank for unlimited.",
     "stockQtyPlaceholder": "e.g. 10",
     "stockQtyUpdate": "Update stock",
-    "stockQtySaved": "Stock updated"
+    "stockQtySaved": "Stock updated",
+    "savedSellerBannerTitle": "Reused from your seller profile",
+    "changeForThisItem": "Change for this listing",
+    "editProfileDefaults": "Edit seller profile",
+    "listingLocationScopeHint": "Pre-filled from your saved profile. Changing this applies only to this listing and will not change your saved profile.",
+    "skipToReview": "Skip to Review & Publish",
+    "reviewSellerSection": "Seller location & contact"
   },
   "orders": {
     "title": "Orders",

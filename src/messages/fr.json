@@ -68,7 +68,25 @@
     "detectingLocation": "Détection de votre position…",
     "locPrecise": "Position exacte enregistrée (±{m} m)",
     "locApprox": "Position approximative (±{m} m). Sur un ordinateur c’est normal — déplacez le repère ci-dessous vers l’endroit exact, ou publiez depuis votre téléphone pour un GPS automatique.",
-    "locSet": "Position enregistrée — déplacez le repère ci-dessous si ce n’est pas exact."
+    "locSet": "Position enregistrée — déplacez le repère ci-dessous si ce n’est pas exact.",
+    "useSavedLocation": "Utiliser le lieu enregistré",
+    "usingSavedLocationNote": "Utilise le lieu enregistré dans votre profil vendeur.",
+    "selectManually": "Choisir manuellement",
+    "locOutsideRwanda": "La position détectée semble hors du Rwanda.",
+    "locManualFallback": "Vous pouvez sélectionner ou saisir votre lieu manuellement ci-dessous.",
+    "locCountry": "Pays",
+    "locOtherCountry": "Autre pays",
+    "locCountryName": "Nom du pays",
+    "locProvince": "Province",
+    "locPickProvince": "Choisir une province…",
+    "locDistrict": "District",
+    "locPickDistrict": "Choisir un district…",
+    "locPickProvinceFirst": "Choisissez d'abord la province",
+    "locSector": "Secteur (facultatif)",
+    "locPickSectorOptional": "Choisir un secteur (facultatif)…",
+    "locSectorPlaceholder": "Saisir le secteur",
+    "locCellVillage": "Cellule ou village (facultatif)",
+    "locCellPlaceholder": "ex. Nyabikenke, Kimihurura"
   },
   "nav": {
     "home": "Accueil",
@@ -721,7 +739,12 @@
     "openPositions": "Postes ouverts",
     "payoutKindLabel": "Type de paiement",
     "payoutKindPhone": "Numéro de téléphone",
-    "payoutKindCode": "Code MoMo"
+    "payoutKindCode": "Code MoMo",
+    "contactPhoneLabel": "Téléphone principal (facultatif)",
+    "contactPhoneHint": "Réutilisé automatiquement pour vos prochaines annonces.",
+    "accountEmailLabel": "E-mail du compte",
+    "accountEmailHint": "Utilisé pour la connexion et le contact par défaut.",
+    "defaultLocationLabel": "Lieu principal de l'activité"
   },
   "verification": {
     "title": "Se faire vérifier",
@@ -1147,7 +1170,12 @@
     "dashboard": "Tableau vendeur",
     "cardSales": "Ventes",
     "salesSummary": "{completed} terminées · {pending} en cours",
-    "requests": "Demandes"
+    "requests": "Demandes",
+    "addAnotherProduct": "Ajouter un autre produit",
+    "addFirstProduct": "Ajouter un produit",
+    "addService": "Offrir un service",
+    "addAnotherShort": "Ajouter un autre produit / service",
+    "sellerProfileLink": "Profil vendeur"
   },
   "sell": {
     "title": "Vendre un article",
@@ -1223,7 +1251,13 @@
     "stockQtyHint": "Combien d'unités avez-vous? Laissez vide pour illimité.",
     "stockQtyPlaceholder": "ex. 10",
     "stockQtyUpdate": "Mettre à jour le stock",
-    "stockQtySaved": "Stock mis à jour"
+    "stockQtySaved": "Stock mis à jour",
+    "savedSellerBannerTitle": "Réutilisé depuis votre profil vendeur",
+    "changeForThisItem": "Modifier pour cette annonce",
+    "editProfileDefaults": "Modifier le profil",
+    "listingLocationScopeHint": "Pré-rempli depuis votre profil. Les modifications ici s'appliquent uniquement à cette annonce.",
+    "skipToReview": "Passer à la vérification",
+    "reviewSellerSection": "Lieu et contact du vendeur"
   },
   "orders": {
     "title": "Commandes",

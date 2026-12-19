@@ -42,10 +42,12 @@ export function EditListingForm({
   listingId,
   categories,
   initial,
+  savedLocation,
 }: {
   listingId: string;
   categories: Category[];
   initial: EditListingInitial;
+  savedLocation?: { location: string; latitude: number | null; longitude: number | null } | null;
 }) {
   const t = useTranslations('marketplace.form');
   const tc = useTranslations('common');
@@ -186,15 +188,13 @@ export function EditListingForm({
 
       <div className="space-y-1.5">
         <Label>{t('locationLabel')}</Label>
-        {/* Backfill precise coordinates for older, coordless listings — the
-            hasPin guard means this only fires when none are set (never overwrites
-            an existing pin), and it stays editable via search/pin. */}
+        <p className="text-xs text-muted-foreground">{ts('listingLocationScopeHint')}</p>
         <LocationField
           location={d.location}
           latitude={d.latitude}
           longitude={d.longitude}
+          savedLocation={savedLocation}
           onChange={(g) => set({ location: g.location, latitude: g.latitude, longitude: g.longitude })}
-          autoLocate
         />
       </div>
 

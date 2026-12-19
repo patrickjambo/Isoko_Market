@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Loader2, Star, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Star, Pencil, Trash2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/routing';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ export function ListingOwnerActions({
 }) {
   const t = useTranslations('marketplace');
   const tc = useTranslations('common');
+  const ts = useTranslations('seller');
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -78,6 +79,12 @@ export function ListingOwnerActions({
       <Button variant="outline" asChild>
         <Link href={`/marketplace/${listingId}/edit`}>
           <Pencil className="h-4 w-4" /> {tc('edit')}
+        </Link>
+      </Button>
+
+      <Button variant="outline" asChild>
+        <Link href="/dashboard/sell">
+          <Plus className="h-4 w-4" /> {ts('addAnotherShort')}
         </Link>
       </Button>
 

@@ -21,6 +21,8 @@ export default async function SettingsPage({ params }: { params: { locale: strin
         initial={{
           fullName: user.fullName,
           businessName: user.businessName ?? '',
+          email: user.email ?? '',
+          phone: user.phone ?? '',
           bio: user.bio ?? '',
           location: user.location ?? '',
           latitude: user.latitude,

@@ -67,6 +67,8 @@ export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(80).optional(),
   // Optional storefront name; empty string clears it back to the personal name.
   businessName: z.string().trim().max(80).optional(),
+  // Primary contact phone (optional; empty string clears it).
+  phone: z.string().trim().max(30).optional(),
   bio: z.string().trim().max(500).optional(),
   location: z.string().trim().max(80).optional(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
@@ -78,6 +80,9 @@ export const updateProfileSchema = z.object({
   payoutKind: z.enum(['PHONE', 'MOMO_CODE']).optional(),
   paymentProvider: z.enum(['mtn_momo', 'airtel_money']).optional(),
 }).superRefine((val, ctx) => {
+  if (val.phone && !isValidRwandaPhone(val.phone)) {
+    ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Enter a valid Rwandan phone number.' });
+  }
   // Only enforce phone formatting when the payout is a phone (not a MoMo code).
   if (val.paymentNumber && (val.payoutKind ?? 'PHONE') === 'PHONE' && !isValidRwandaPhone(val.paymentNumber)) {
     ctx.addIssue({ code: 'custom', path: ['paymentNumber'], message: 'Enter a valid Rwandan phone number.' });

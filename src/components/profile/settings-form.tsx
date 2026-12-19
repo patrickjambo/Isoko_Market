@@ -20,6 +20,8 @@ export function SettingsForm({
   initial: {
     fullName: string;
     businessName: string;
+    email?: string;
+    phone?: string;
     bio: string;
     location: string;
     latitude: number | null;
@@ -32,7 +34,6 @@ export function SettingsForm({
 }) {
   const t = useTranslations('profile');
   const tc = useTranslations('common');
-  const ts = useTranslations('sell');
   const router = useRouter();
   const { toast } = useToast();
   const [avatarUrl, setAvatarUrl] = useState(initial.avatarUrl);
@@ -66,6 +67,7 @@ export function SettingsForm({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const paymentNumber = String(form.get('paymentNumber') ?? '').trim();
+    const phone = String(form.get('phone') ?? '').trim();
     setSaving(true);
     try {
       const res = await fetch('/api/profile', {
@@ -74,6 +76,7 @@ export function SettingsForm({
         body: JSON.stringify({
           fullName: form.get('fullName'),
           businessName: form.get('businessName'),
+          phone,
           bio: form.get('bio'),
           location,
           latitude: coords?.latitude ?? null,
@@ -135,8 +138,30 @@ export function SettingsForm({
         <Input name="businessName" defaultValue={initial.businessName} maxLength={80} />
         <p className="text-xs text-muted-foreground">{t('businessNameHint')}</p>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="phone">{t('contactPhoneLabel')}</Label>
+          <Input
+            id="phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            defaultValue={initial.phone ?? ''}
+            placeholder="0788 123 456"
+            maxLength={30}
+          />
+          <p className="text-xs text-muted-foreground">{t('contactPhoneHint')}</p>
+        </div>
+        {initial.email && (
+          <div className="space-y-1.5">
+            <Label htmlFor="accountEmail">{t('accountEmailLabel')}</Label>
+            <Input id="accountEmail" value={initial.email} disabled readOnly />
+            <p className="text-xs text-muted-foreground">{t('accountEmailHint')}</p>
+          </div>
+        )}
+      </div>
       <div className="space-y-1.5">
-        <Label>{t('title')}</Label>
+        <Label>{t('defaultLocationLabel')}</Label>
         <LocationField
           location={location}
           latitude={coords?.latitude ?? null}

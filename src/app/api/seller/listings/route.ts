@@ -10,6 +10,7 @@ import { emitAdmin } from '@/lib/admin-realtime';
 import { notifyMatchingListingAlerts } from '@/lib/listing-alert';
 import { getPlatformSettings } from '@/lib/commission';
 import { rateLimit } from '@/lib/rate-limit';
+import { persistInitialSellerDefaults } from '@/lib/seller-defaults';
 
 /**
  * POST /api/seller/listings?force= — publish a listing from the wizard.
@@ -82,6 +83,13 @@ export const POST = route(async (req: NextRequest) => {
   if (user.role === 'BUYER') {
     await prisma.user.update({ where: { id: user.id }, data: { role: 'SELLER' } }).catch(() => {});
   }
+  // Save first-time seller's default location / phone without overwriting existing profile info.
+  await persistInitialSellerDefaults(user, {
+    location: input.location,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    contactInfo: input.contactInfo,
+  });
   await emitAdmin('listing.created', `New listing: ${input.title}`).catch(() => {});
 
   return jsonOk({ id: listing.id }, { status: 201 });

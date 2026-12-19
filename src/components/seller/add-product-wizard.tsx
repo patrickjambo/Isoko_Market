@@ -10,9 +10,13 @@ import {
   Check,
   Tag as TagIcon,
   CircleAlert,
+  UserCheck,
+  MapPin,
+  Phone,
+  Pencil,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from '@/i18n/routing';
+import { Link, useRouter } from '@/i18n/routing';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,6 +28,7 @@ import { SpecsEditor } from '@/components/seller/specs-editor';
 import { CategoryPicker } from '@/components/seller/category-picker';
 import { LocationField } from '@/components/shared/location-field';
 import type { ContactChannels } from '@/lib/contact';
+import type { SellerPublishingDefaults } from '@/lib/seller-defaults';
 import { useToast } from '@/components/ui/toast';
 import { listingConditions, type ListingSpec } from '@/lib/validators/listing';
 import { formatRWF, cn } from '@/lib/utils';
@@ -72,10 +77,12 @@ export function AddProductWizard({
   categories,
   kind = 'PRODUCT',
   defaultLocation,
+  sellerDefaults,
 }: {
   categories: Category[];
   kind?: ListingKind;
   defaultLocation?: { location: string; latitude: number | null; longitude: number | null };
+  sellerDefaults?: SellerPublishingDefaults;
 }) {
   const t = useTranslations('sell');
   const tc = useTranslations('marketplace');
@@ -84,11 +91,15 @@ export function AddProductWizard({
   const { toast } = useToast();
 
   const isService = kind === 'SERVICE';
-  // Saved-location defaults (from the seller's profile) — stable primitives so
-  // the draft effect deps stay simple.
-  const defLoc = defaultLocation?.location ?? '';
-  const defLat = defaultLocation?.latitude ?? null;
-  const defLng = defaultLocation?.longitude ?? null;
+  // Saved seller defaults (from User profile + latest contact preferences) —
+  // stable primitives so the draft loader only applies missing values.
+  const defLoc = sellerDefaults?.location ?? defaultLocation?.location ?? '';
+  const defLat = sellerDefaults?.latitude ?? defaultLocation?.latitude ?? null;
+  const defLng = sellerDefaults?.longitude ?? defaultLocation?.longitude ?? null;
+  const defShowPhone = sellerDefaults?.showPhone ?? false;
+  const defContact = sellerDefaults?.contact ?? {};
+  const hasSavedSellerProfile = Boolean(sellerDefaults?.hasSavedLocation || sellerDefaults?.hasSavedContact);
+
   const [step, setStep] = useState(1);
   const [data, setData] = useState<Data>({
     ...EMPTY,
@@ -96,6 +107,8 @@ export function AddProductWizard({
     location: defLoc,
     latitude: defLat,
     longitude: defLng,
+    showPhone: defShowPhone,
+    contact: defContact,
   });
   // Local, appendable category list so a seller-added category shows immediately.
   const [cats, setCats] = useState<Category[]>(categories);
@@ -104,19 +117,16 @@ export function AddProductWizard({
   const [duplicate, setDuplicate] = useState<{ id: string; title: string } | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
 
-  // Load an existing draft to resume where the seller left off.
+  // Load an existing draft to resume where the seller left off, preserving
+  // saved seller defaults whenever the draft didn't specify them yet.
   useEffect(() => {
     fetch('/api/seller/draft')
       .then((r) => r.json())
       .then((j) => {
         if (j?.draft?.data) {
           const d = j.draft.data;
-          // The URL intent (product vs service) wins over whatever the draft had.
-          // Fall back to the seller's saved location when the draft has none.
-          // Clear categoryId if the draft was saved for a different kind — the
-          // category list is filtered by kind, so a cross-kind id would be invisible
-          // in the picker and cause silent publish failures.
           const draftKindMatches = !d.kind || d.kind === kind;
+          const draftContact = d.contactInfo && Object.keys(d.contactInfo).length > 0 ? d.contactInfo : defContact;
           setData({
             ...EMPTY,
             ...d,
@@ -125,13 +135,16 @@ export function AddProductWizard({
             location: d.location || defLoc,
             latitude: d.latitude ?? defLat,
             longitude: d.longitude ?? defLng,
+            showPhone: typeof d.showPhone === 'boolean' ? d.showPhone : defShowPhone,
+            contact: draftContact,
           });
           setStep(j.draft.step ?? 1);
         }
       })
       .finally(() => setLoaded(true));
     // Stable props from the server; listed to satisfy exhaustive-deps.
-  }, [kind, defLoc, defLat, defLng]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, defLoc, defLat, defLng, defShowPhone]);
 
   // Autosave (debounced) at every change so nothing is lost on a dropped connection.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -142,7 +155,14 @@ export function AddProductWizard({
       void fetch('/api/seller/draft', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: { ...data, price: data.price === '' ? null : data.price }, step }),
+        body: JSON.stringify({
+          data: {
+            ...data,
+            price: data.price === '' ? null : data.price,
+            contactInfo: data.contact,
+          },
+          step,
+        }),
       });
     }, 700);
   }, [data, step, loaded]);
@@ -245,6 +265,48 @@ export function AddProductWizard({
 
   return (
     <div className="mx-auto max-w-lg">
+      {/* Reusable seller info summary — reassures repeat sellers they don't need to re-enter profile details */}
+      {hasSavedSellerProfile && (
+        <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+              <UserCheck className="h-3.5 w-3.5" />
+              {t('savedSellerBannerTitle')}
+            </span>
+            <div className="flex items-center gap-3">
+              {step !== 5 && (
+                <button
+                  type="button"
+                  onClick={() => setStep(5)}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {t('changeForThisItem')}
+                </button>
+              )}
+              <Link href="/profile/settings" className="text-muted-foreground hover:text-foreground hover:underline">
+                {t('editProfileDefaults')}
+              </Link>
+            </div>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+            {sellerDefaults?.sellerName && (
+              <span className="font-medium text-foreground">{sellerDefaults.sellerName}</span>
+            )}
+            {data.location && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-primary" /> {data.location}
+              </span>
+            )}
+            {(data.contact.phone || data.contact.whatsapp || data.contact.email) && (
+              <span className="inline-flex items-center gap-1">
+                <Phone className="h-3 w-3 text-primary" />
+                {[data.contact.phone || data.contact.whatsapp, data.contact.email].filter(Boolean).join(' · ')}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Progress */}
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -405,16 +467,19 @@ export function AddProductWizard({
           title={isService ? t('service5Title') : t('step5Title')}
           hint={isService ? t('service5Hint') : t('step5Hint')}
         >
+          <p className="rounded-lg bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+            {t('listingLocationScopeHint')}
+          </p>
           <div className="space-y-1.5">
             <Label>{tc('form.locationLabel')}</Label>
             <LocationField
               location={data.location}
               latitude={data.latitude}
               longitude={data.longitude}
+              savedLocation={defLoc ? { location: defLoc, latitude: defLat, longitude: defLng } : null}
               onChange={(g) =>
                 setData((d) => ({ ...d, location: g.location, latitude: g.latitude, longitude: g.longitude }))
               }
-              autoLocate
             />
           </div>
           <label className="flex items-center gap-2 text-sm font-medium">
@@ -439,7 +504,15 @@ export function AddProductWizard({
           title={isService ? t('service6Title') : t('step6Title')}
           hint={isService ? t('service6Hint') : t('step6Hint')}
         >
-          <Review data={data} categoryName={categoryName} locale={locale} isService={isService} conditionLabel={(c) => tc(`condition.${c}`)} />
+          <Review
+            data={data}
+            categoryName={categoryName}
+            sellerName={sellerDefaults?.sellerName}
+            locale={locale}
+            isService={isService}
+            conditionLabel={(c) => tc(`condition.${c}`)}
+            onEditSellerDetails={() => setStep(5)}
+          />
           {publishError && (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -466,7 +539,7 @@ export function AddProductWizard({
       )}
 
       {/* Nav */}
-      <div className="mt-6 flex items-center justify-between">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
         {step > 1 ? (
           <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>
             <ArrowLeft className="h-4 w-4" /> {t('back')}
@@ -474,16 +547,33 @@ export function AddProductWizard({
         ) : (
           <span />
         )}
-        {step < TOTAL ? (
-          <Button onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
-            {t('next')} <ArrowRight className="h-4 w-4" />
-          </Button>
-        ) : (
-          <Button variant="accent" onClick={() => publish(false)} disabled={publishing || !data.title || !data.categoryId}>
-            {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {t('publish')}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Fast track for repeat sellers: on Step 4, jump directly to Review if saved location is already valid */}
+          {step === 4 && data.location.trim().length >= 2 && hasSavedSellerProfile && (
+            <Button
+              type="button"
+              variant="accent"
+              onClick={() => setStep(6)}
+              disabled={!canNext}
+            >
+              {t('skipToReview')} <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+          {step < TOTAL ? (
+            <Button
+              variant={step === 4 && data.location.trim().length >= 2 && hasSavedSellerProfile ? 'outline' : 'default'}
+              onClick={() => setStep((s) => s + 1)}
+              disabled={!canNext}
+            >
+              {t('next')} <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button variant="accent" onClick={() => publish(false)} disabled={publishing || !data.title || !data.categoryId}>
+              {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {t('publish')}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -723,17 +813,30 @@ function SuggestDescription({
 function Review({
   data,
   categoryName,
+  sellerName,
   locale,
   isService,
   conditionLabel,
+  onEditSellerDetails,
 }: {
   data: Data;
   categoryName?: string;
+  sellerName?: string;
   locale: string;
   isService: boolean;
   conditionLabel: (c: string) => string;
+  onEditSellerDetails: () => void;
 }) {
   const t = useTranslations('sell');
+  const contactSummary = [
+    data.contact.phone,
+    data.contact.whatsapp && data.contact.whatsapp !== data.contact.phone
+      ? `WhatsApp: ${data.contact.whatsapp}`
+      : null,
+    data.contact.email,
+    data.contact.instagram ? `@${data.contact.instagram.replace(/^@+/, '')}` : null,
+  ].filter(Boolean);
+
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-4">
       {data.images[0] && (
@@ -769,6 +872,32 @@ function Review({
       {data.tags.length > 0 && (
         <p className="text-xs text-muted-foreground">{data.tags.join(' · ')}</p>
       )}
+
+      {/* Clear summary of reusable seller + listing location/contact */}
+      <div className="rounded-lg border border-border/70 bg-secondary/30 p-3 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-foreground">{t('reviewSellerSection')}</span>
+          <button
+            type="button"
+            onClick={onEditSellerDetails}
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+          >
+            <Pencil className="h-3 w-3" /> {t('changeForThisItem')}
+          </button>
+        </div>
+        <div className="mt-1.5 space-y-1 text-muted-foreground">
+          {sellerName && <p><span className="font-medium text-foreground">{sellerName}</span></p>}
+          <p className="flex items-center gap-1">
+            <MapPin className="h-3 w-3 text-primary" /> {data.location || '—'}
+          </p>
+          {contactSummary.length > 0 && (
+            <p className="flex items-center gap-1">
+              <Phone className="h-3 w-3 text-primary" /> {contactSummary.join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+
       <p className="text-xs text-muted-foreground">{t('reviewNote')}</p>
     </div>
   );

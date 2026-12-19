@@ -42,6 +42,15 @@ export default async function EditListingPage({
         categories={categories
           .filter((c) => c.kind === listing.kind)
           .map((c) => ({ id: c.id, name: categoryName(c, params.locale), slug: c.slug }))}
+        savedLocation={
+          user.location
+            ? {
+                location: user.location,
+                latitude: user.latitude ?? null,
+                longitude: user.longitude ?? null,
+              }
+            : null
+        }
         initial={{
           title: listing.title,
           price: listing.price > 0 ? String(Math.round(listing.price / 100)) : '',

@@ -3,6 +3,57 @@
  * (Section 3, Step 5) — real admin data, not placeholders, so search filtering
  * stays accurate. Prefixed with the City of Kigali sectors for convenience.
  */
+export const RWANDA_PROVINCES: Record<string, string[]> = {
+  'Kigali City': ['Nyarugenge', 'Gasabo', 'Kicukiro'],
+  'Southern Province': ['Nyanza', 'Gisagara', 'Nyaruguru', 'Huye', 'Nyamagabe', 'Ruhango', 'Muhanga', 'Kamonyi'],
+  'Western Province': ['Karongi', 'Rutsiro', 'Rubavu', 'Nyabihu', 'Ngororero', 'Rusizi', 'Nyamasheke'],
+  'Northern Province': ['Rulindo', 'Gakenke', 'Musanze', 'Burera', 'Gicumbi'],
+  'Eastern Province': ['Rwamagana', 'Nyagatare', 'Gatsibo', 'Kayonza', 'Kirehe', 'Ngoma', 'Bugesera'],
+};
+
+export const RWANDA_KIGALI_SECTORS: Record<string, string[]> = {
+  Nyarugenge: ['Gitega', 'Kanyinya', 'Kigali', 'Kimisagara', 'Mageragere', 'Muhima', 'Nyakabanda', 'Nyamirambo', 'Nyarugenge', 'Rwezamenyo'],
+  Gasabo: ['Bumbogo', 'Gatsata', 'Gikomero', 'Gisozi', 'Jabana', 'Jali', 'Kacyiru', 'Kimihurura', 'Kimironko', 'Kinyinya', 'Ndera', 'Nduba', 'Remera', 'Rusororo', 'Rutunga'],
+  Kicukiro: ['Gahanga', 'Gatenga', 'Gikondo', 'Kagarama', 'Kanombe', 'Kicukiro', 'Kigarama', 'Masaka', 'Niboye', 'Nyarugunga'],
+};
+
+/**
+ * Format structured administrative location fields into a searchable, human-readable
+ * location label compatible with Zenova's marketplace search and district centroids.
+ */
+export function formatManualLocation(parts: {
+  country?: string;
+  province?: string;
+  district?: string;
+  sector?: string;
+  cell?: string;
+}): string {
+  const country = parts.country?.trim();
+  const segments = [
+    parts.district?.trim(),
+    parts.sector?.trim(),
+    parts.cell?.trim(),
+    parts.province?.trim(),
+  ].filter((v): v is string => Boolean(v));
+
+  if (country && country.toLowerCase() !== 'rwanda') {
+    segments.push(country);
+  } else if (segments.length === 0 && country) {
+    segments.push(country);
+  }
+
+  // Case-insensitive de-dupe while preserving order (e.g., "Gasabo, Kimironko, Kigali City").
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const s of segments) {
+    const key = s.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(s);
+  }
+  return unique.join(', ');
+}
+
 export const RWANDA_DISTRICTS: string[] = [
   'Kigali, Nyarugenge',
   'Kigali, Gasabo',

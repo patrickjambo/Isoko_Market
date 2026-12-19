@@ -68,7 +68,25 @@
     "detectingLocation": "Turimo kumenya aho uri…",
     "locPrecise": "Ahantu nyako hashyizweho (±{m} m)",
     "locApprox": "Ahantu hagereranyije (±{m} m). Kuri mudasobwa ni ibisanzwe — kurura akadomo hepfo ujye ahantu nyako, cyangwa ukoreshe telefone kugira ngo GPS ikore yisumbuye.",
-    "locSet": "Ahantu hashyizweho — kurura akadomo hepfo niba hatari ho nyako."
+    "locSet": "Ahantu hashyizweho — kurura akadomo hepfo niba hatari ho nyako.",
+    "useSavedLocation": "Koresha aho wabitse",
+    "usingSavedLocationNote": "Harimo gukoreshwa aho wabitse mu mwirondoro wawe.",
+    "selectManually": "Hitamo aho uri ubwawe",
+    "locOutsideRwanda": "Aho byabonetse hasa n'aho ari hanze y'u Rwanda.",
+    "locManualFallback": "Ushobora guhitamo cyangwa kwandika aho uri hepfo.",
+    "locCountry": "Igihugu",
+    "locOtherCountry": "Ikindi gihugu",
+    "locCountryName": "Izina ry'igihugu",
+    "locProvince": "Intara / Umujyi",
+    "locPickProvince": "Hitamo intara…",
+    "locDistrict": "Akarere",
+    "locPickDistrict": "Hitamo akarere…",
+    "locPickProvinceFirst": "Banza uhitemo intara",
+    "locSector": "Umurenge (si itegeko)",
+    "locPickSectorOptional": "Hitamo umurenge (si itegeko)…",
+    "locSectorPlaceholder": "Andika izina ry'umurenge",
+    "locCellVillage": "Akagari cyangwa umudugudu (si itegeko)",
+    "locCellPlaceholder": "urugero: Nyabikenke, Kimihurura"
   },
   "nav": {
     "home": "Ahabanza",
@@ -721,7 +739,12 @@
     "openPositions": "Imyanya y'akazi ifunguye",
     "payoutKindLabel": "Ubwoko bwo kwishyurwa",
     "payoutKindPhone": "Numero ya telefone",
-    "payoutKindCode": "Kode ya MoMo"
+    "payoutKindCode": "Kode ya MoMo",
+    "contactPhoneLabel": "Telefoni y'ibanze (si itegeko)",
+    "contactPhoneHint": "Ikoreshwa igihe cyose utangaza igicuruzwa cyangwa serivisi nshya.",
+    "accountEmailLabel": "Imeri ya konti",
+    "accountEmailHint": "Ikoreshwa mu kwinjira no gufasha abaguzi.",
+    "defaultLocationLabel": "Aho ukorera ubucuruzi"
   },
   "verification": {
     "title": "Wemezwe",
@@ -1147,7 +1170,12 @@
     "dashboard": "Ikibaho cy'umucuruzi",
     "cardSales": "Ibyagurishijwe",
     "salesSummary": "{completed} byarangiye · {pending} birimo gukorwa",
-    "requests": "Ubusabe"
+    "requests": "Ubusabe",
+    "addAnotherProduct": "Ongeraho Ikindi Gicuruzwa",
+    "addFirstProduct": "Ongeraho Igicuruzwa",
+    "addService": "Tanga Serivisi",
+    "addAnotherShort": "Ongeraho Ikindi / Serivisi",
+    "sellerProfileLink": "Umwirondoro w'umucuruzi"
   },
   "sell": {
     "title": "Gurisha ikintu",
@@ -1223,7 +1251,13 @@
     "stockQtyHint": "Ufite ingahe? Siga ubusa niba udashaka gukurikirana.",
     "stockQtyPlaceholder": "urugero: 10",
     "stockQtyUpdate": "Hindura umubare",
-    "stockQtySaved": "Umubare wahindutse"
+    "stockQtySaved": "Umubare wahindutse",
+    "savedSellerBannerTitle": "Byakuwe mu mwirondoro wawe w'umucuruzi",
+    "changeForThisItem": "Hindura kuri iki gicuruzwa gusa",
+    "editProfileDefaults": "Hindura umwirondoro",
+    "listingLocationScopeHint": "Byuzujwe bivuye ku mwirondoro wawe. Guhindura hano bireba iki gicuruzwa gusa, ntibihindura ibisanzwe by'umwirondoro.",
+    "skipToReview": "Simbukira ku Isuzuma & Gutangaza",
+    "reviewSellerSection": "Aho umucuruzi ari & uko bakugeraho"
   },
   "orders": {
     "title": "Amateka y'ubugure",
