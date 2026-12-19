@@ -107,9 +107,11 @@ export function ListingCard({
             </div>
           ) : null}
           <div className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3 w-3 shrink-0" /> {listing.location}
-            </span>
+            {listing.location && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 shrink-0" /> {listing.location}
+              </span>
+            )}
             {listing.distanceKm != null && Number.isFinite(listing.distanceKm) && (
               <span className="font-medium text-primary">{formatDistance(listing.distanceKm)}</span>
             )}
@@ -185,15 +187,21 @@ export function ListingCard({
         <h3 className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
           {listing.title}
         </h3>
-        <div className="mt-auto flex items-center gap-1 text-xs text-muted-foreground">
-          <MapPin className="h-3 w-3 shrink-0" />
-          <span className="truncate">{listing.location}</span>
-          {listing.distanceKm != null && Number.isFinite(listing.distanceKm) && (
-            <span className="shrink-0 font-medium text-primary">
-              · {formatDistance(listing.distanceKm)}
-            </span>
-          )}
-        </div>
+        {(listing.location || (listing.distanceKm != null && Number.isFinite(listing.distanceKm))) && (
+          <div className="mt-auto flex items-center gap-1 text-xs text-muted-foreground">
+            {listing.location && (
+              <>
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{listing.location}</span>
+              </>
+            )}
+            {listing.distanceKm != null && Number.isFinite(listing.distanceKm) && (
+              <span className="shrink-0 font-medium text-primary">
+                {listing.location ? '· ' : ''}{formatDistance(listing.distanceKm)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex items-center gap-1.5">
           {listing.seller.isVerified && (
             <TrustBadge variant="listing" status="VERIFIED" verifiedLabel={tt('verifiedBadge')} />

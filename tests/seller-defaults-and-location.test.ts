@@ -28,7 +28,7 @@ import {
   rwandaCoords,
 } from '@/lib/rwanda';
 import { updateProfileSchema } from '@/lib/validators/misc';
-import { draftDataSchema } from '@/lib/validators/listing';
+import { createListingSchema, draftDataSchema } from '@/lib/validators/listing';
 
 beforeEach(() => {
   mockFindFirst.mockReset();
@@ -192,6 +192,21 @@ describe('Profile & draft validators', () => {
     expect(updateProfileSchema.parse({ phone: '0788123456' }).phone).toBe('0788123456');
     expect(updateProfileSchema.parse({ phone: '' }).phone).toBe('');
     expect(() => updateProfileSchema.parse({ phone: '123' })).toThrow(/Rwandan phone/);
+  });
+
+  it('allows omitting or leaving listing location empty', () => {
+    const omitted = createListingSchema.parse({
+      title: 'Online Logo Design',
+      description: 'Professional logo design delivered digitally.',
+    });
+    expect(omitted.location).toBe('');
+
+    const empty = createListingSchema.parse({
+      title: 'Online Tutoring',
+      description: 'Remote math tutoring sessions via video call.',
+      location: '',
+    });
+    expect(empty.location).toBe('');
   });
 
   it('preserves contactInfo in listing draft autosave schema', () => {

@@ -48,7 +48,7 @@ export const createListingSchema = z.object({
   // create routes fall back to PRODUCT.
   kind: z.enum(listingKinds).optional(),
   condition: z.enum(listingConditions).default('GOOD'),
-  location: z.string().trim().min(2, 'Add a location.').max(80),
+  location: z.string().trim().max(80).optional().default(''),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   images: z.array(imagePathSchema).max(6).default([]),

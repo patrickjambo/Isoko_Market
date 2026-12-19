@@ -187,7 +187,10 @@ export function EditListingForm({
       )}
 
       <div className="space-y-1.5">
-        <Label>{t('locationLabel')}</Label>
+        <Label>
+          {t('locationLabel')}{' '}
+          <span className="font-normal text-muted-foreground">({tc('optional')})</span>
+        </Label>
         <p className="text-xs text-muted-foreground">{ts('listingLocationScopeHint')}</p>
         <LocationField
           location={d.location}

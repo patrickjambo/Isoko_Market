@@ -383,9 +383,11 @@ export default async function ListingDetailPage({
               <StarRating value={listing.ratingAvg} count={listing.ratingCount} />
             )}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-4 w-4" /> {listing.location}
-              </span>
+              {listing.location && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-4 w-4" /> {listing.location}
+                </span>
+              )}
               {listing.latitude != null && listing.longitude != null && (
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}`}

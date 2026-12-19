@@ -86,6 +86,7 @@ export function AddProductWizard({
 }) {
   const t = useTranslations('sell');
   const tc = useTranslations('marketplace');
+  const tCommon = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
   const { toast } = useToast();
@@ -258,9 +259,9 @@ export function AddProductWizard({
     (step === 1 && data.images.length > 0) ||
     (step === 2 && data.title.trim().length >= 3) ||
     (step === 3 && !!data.categoryId) ||
-    // Description must be at least 10 chars to pass backend validation.
+    // Description must be at least 10 chars to pass backend validation. Location is optional.
     (step === 4 && data.description.trim().length >= 10) ||
-    (step === 5 && data.location.trim().length >= 2) ||
+    step === 5 ||
     step === 6;
 
   return (
@@ -471,7 +472,10 @@ export function AddProductWizard({
             {t('listingLocationScopeHint')}
           </p>
           <div className="space-y-1.5">
-            <Label>{tc('form.locationLabel')}</Label>
+            <Label>
+              {tc('form.locationLabel')}{' '}
+              <span className="font-normal text-muted-foreground">({tCommon('optional')})</span>
+            </Label>
             <LocationField
               location={data.location}
               latitude={data.latitude}
@@ -548,8 +552,8 @@ export function AddProductWizard({
           <span />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Fast track for repeat sellers: on Step 4, jump directly to Review if saved location is already valid */}
-          {step === 4 && data.location.trim().length >= 2 && hasSavedSellerProfile && (
+          {/* Fast track for repeat sellers: on Step 4, jump directly to Review */}
+          {step === 4 && hasSavedSellerProfile && (
             <Button
               type="button"
               variant="accent"
@@ -561,7 +565,7 @@ export function AddProductWizard({
           )}
           {step < TOTAL ? (
             <Button
-              variant={step === 4 && data.location.trim().length >= 2 && hasSavedSellerProfile ? 'outline' : 'default'}
+              variant={step === 4 && hasSavedSellerProfile ? 'outline' : 'default'}
               onClick={() => setStep((s) => s + 1)}
               disabled={!canNext}
             >
@@ -887,9 +891,11 @@ function Review({
         </div>
         <div className="mt-1.5 space-y-1 text-muted-foreground">
           {sellerName && <p><span className="font-medium text-foreground">{sellerName}</span></p>}
-          <p className="flex items-center gap-1">
-            <MapPin className="h-3 w-3 text-primary" /> {data.location || '—'}
-          </p>
+          {data.location ? (
+            <p className="flex items-center gap-1">
+              <MapPin className="h-3 w-3 text-primary" /> {data.location}
+            </p>
+          ) : null}
           {contactSummary.length > 0 && (
             <p className="flex items-center gap-1">
               <Phone className="h-3 w-3 text-primary" /> {contactSummary.join(' · ')}
