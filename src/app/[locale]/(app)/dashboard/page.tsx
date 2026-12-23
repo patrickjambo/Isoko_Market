@@ -39,7 +39,11 @@ export default async function SellerHome({ params }: { params: { locale: string 
   ]);
 
   const interest = insights.viewsTotal + insights.messagesThisWeek;
-  const hasListings = insights.activeCount > 0 || insights.soldThisMonth > 0;
+  const hasListings = insights.totalActiveCount > 0 || insights.soldThisMonth > 0;
+  const salesHref =
+    sales.storePosEarned > 0 && sales.onlineEarned === 0
+      ? '/dashboard/store/pos?tab=history'
+      : '/orders';
 
   return (
     <div className="space-y-5">
@@ -75,13 +79,13 @@ export default async function SellerHome({ params }: { params: { locale: string 
         {insights.suggestion && (
           <Link
             href="/dashboard/listings"
-            className="group flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/5 p-4 sm:col-span-2"
+            className="group flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 p-4 sm:col-span-2"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-accent">
               <Lightbulb className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-accent-foreground/90">{t('suggestedAction')}</p>
+              <p className="text-sm font-semibold text-foreground">{t('suggestedAction')}</p>
               <p className="text-sm text-muted-foreground">
                 {t(`suggest_${insights.suggestion.type}`, { title: insights.suggestion.title })}
               </p>
@@ -90,17 +94,24 @@ export default async function SellerHome({ params }: { params: { locale: string 
           </Link>
         )}
 
-        <Card href="/orders" icon={Banknote} label={t('cardSales')}>
+        <Card href={salesHref} icon={Banknote} label={t('cardSales')}>
           <p className="text-2xl font-extrabold text-primary">{formatRWF(sales.totalEarned, params.locale)}</p>
           <p className="text-xs text-muted-foreground">
             {t('salesSummary', { completed: sales.completed, pending: sales.pending })}
+            {sales.storePosEarned > 0 ? ` · ${t('includesStorePos')}` : ''}
           </p>
         </Card>
 
         <Card href="/dashboard/listings" icon={Package} label={t('cardMyListings')}>
-          <p className="text-2xl font-extrabold">{insights.activeCount}</p>
+          <p className="text-2xl font-extrabold">{insights.totalActiveCount}</p>
           <p className="text-xs text-muted-foreground">
-            {t('activeListings')} · {t('soldThisMonth', { count: insights.soldThisMonth })}
+            {insights.storeOnlyCount > 0
+              ? t('listingsBreakdown', {
+                  marketplace: insights.activeCount,
+                  store: insights.storeOnlyCount,
+                })
+              : t('activeListings')}{' '}
+            · {t('soldThisMonth', { count: insights.soldThisMonth })}
           </p>
         </Card>
 

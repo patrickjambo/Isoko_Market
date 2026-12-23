@@ -12,6 +12,8 @@ export type Suggestion = {
 
 export type SellerInsights = {
   activeCount: number;
+  storeOnlyCount: number;
+  totalActiveCount: number;
   soldThisMonth: number;
   viewsTotal: number;
   messagesThisWeek: number;
@@ -32,30 +34,48 @@ export async function getSellerInsights(sellerId: string): Promise<SellerInsight
   const weekAgo = new Date(now - 7 * DAY);
   const twoWeeksAgo = new Date(now - 14 * DAY);
 
-  const [listings, soldThisMonth, favoritesTotal, messagesThisWeek, messagesPrevWeek] =
-    await Promise.all([
-      prisma.listing.findMany({
-        where: { sellerId, status: 'ACTIVE' },
-        select: {
-          id: true,
-          title: true,
-          viewCount: true,
-          createdAt: true,
-          _count: { select: { conversations: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.listing.count({
-        where: { sellerId, status: 'SOLD', updatedAt: { gte: monthStart } },
-      }),
-      prisma.favorite.count({ where: { listing: { sellerId } } }),
-      prisma.conversation.count({
-        where: { listing: { sellerId }, createdAt: { gte: weekAgo } },
-      }),
-      prisma.conversation.count({
-        where: { listing: { sellerId }, createdAt: { gte: twoWeeksAgo, lt: weekAgo } },
-      }),
-    ]);
+  const [
+    listings,
+    soldThisMonth,
+    storeOnlyCount,
+    storeSoldThisMonth,
+    favoritesTotal,
+    messagesThisWeek,
+    messagesPrevWeek,
+  ] = await Promise.all([
+    prisma.listing.findMany({
+      where: { sellerId, status: 'ACTIVE' },
+      select: {
+        id: true,
+        title: true,
+        viewCount: true,
+        createdAt: true,
+        _count: { select: { conversations: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.listing.count({
+      where: { sellerId, status: 'SOLD', updatedAt: { gte: monthStart } },
+    }),
+    prisma.storeProduct.count({
+      where: { store: { ownerId: sellerId }, isActive: true, listingId: null },
+    }),
+    prisma.sale.count({
+      where: {
+        store: { ownerId: sellerId },
+        orderId: null,
+        paymentStatus: 'PAID',
+        soldAt: { gte: monthStart },
+      },
+    }),
+    prisma.favorite.count({ where: { listing: { sellerId } } }),
+    prisma.conversation.count({
+      where: { listing: { sellerId }, createdAt: { gte: weekAgo } },
+    }),
+    prisma.conversation.count({
+      where: { listing: { sellerId }, createdAt: { gte: twoWeeksAgo, lt: weekAgo } },
+    }),
+  ]);
 
   const viewsTotal = listings.reduce((s, l) => s + l.viewCount, 0);
 
@@ -95,7 +115,9 @@ export async function getSellerInsights(sellerId: string): Promise<SellerInsight
 
   return {
     activeCount: listings.length,
-    soldThisMonth,
+    storeOnlyCount,
+    totalActiveCount: listings.length + storeOnlyCount,
+    soldThisMonth: soldThisMonth + storeSoldThisMonth,
     viewsTotal,
     messagesThisWeek,
     messagesPrevWeek,

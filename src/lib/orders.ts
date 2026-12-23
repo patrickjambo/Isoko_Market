@@ -358,17 +358,57 @@ export const ORDER_FLOW: OrderStatus[] = [
 ];
 
 /**
- * Seller sales summary for the dashboard: total earned (from completed sales)
- * plus how many sales are completed vs. still in progress (placed/paid/confirmed
- * but not yet received). Amounts are RWF minor units.
+ * Seller sales summary for Seller Home: combines completed online Marketplace
+ * Orders plus physical Store POS sales (where `orderId` is null so synced online
+ * orders are never double-counted, and excluding VOID sales). Amounts are RWF minor units.
  */
 export async function getSellerSales(sellerId: string) {
-  const [earned, completed, pending] = await Promise.all([
-    prisma.order.aggregate({ where: { sellerId, status: 'COMPLETED' }, _sum: { amount: true } }),
-    prisma.order.count({ where: { sellerId, status: 'COMPLETED' } }),
-    prisma.order.count({
-      where: { sellerId, status: { in: ['PENDING_PAYMENT', 'BUYER_MARKED_PAID', 'SELLER_CONFIRMED'] } },
-    }),
-  ]);
-  return { totalEarned: earned._sum.amount ?? 0, completed, pending };
+  const [orderEarned, orderCompleted, orderPending, posPaid, posRefunded, posCompleted, posPending] =
+    await Promise.all([
+      prisma.order.aggregate({ where: { sellerId, status: 'COMPLETED' }, _sum: { amount: true } }),
+      prisma.order.count({ where: { sellerId, status: 'COMPLETED' } }),
+      prisma.order.count({
+        where: { sellerId, status: { in: ['PENDING_PAYMENT', 'BUYER_MARKED_PAID', 'SELLER_CONFIRMED'] } },
+      }),
+      prisma.salePayment.aggregate({
+        where: {
+          store: { ownerId: sellerId },
+          isRefund: false,
+          sale: { orderId: null, paymentStatus: { not: 'VOID' } },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.salePayment.aggregate({
+        where: {
+          store: { ownerId: sellerId },
+          isRefund: true,
+          sale: { orderId: null, paymentStatus: { not: 'VOID' } },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.sale.count({
+        where: { store: { ownerId: sellerId }, orderId: null, paymentStatus: 'PAID' },
+      }),
+      prisma.sale.count({
+        where: {
+          store: { ownerId: sellerId },
+          orderId: null,
+          paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
+        },
+      }),
+    ]);
+
+  const onlineEarned = orderEarned._sum.amount ?? 0;
+  const storePosEarned = Math.max(
+    0,
+    Math.round((posPaid._sum.amount ?? 0) - (posRefunded._sum.amount ?? 0))
+  );
+
+  return {
+    totalEarned: onlineEarned + storePosEarned,
+    onlineEarned,
+    storePosEarned,
+    completed: orderCompleted + posCompleted,
+    pending: orderPending + posPending,
+  };
 }
