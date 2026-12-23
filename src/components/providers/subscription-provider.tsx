@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useRouter } from '@/i18n/routing';
 import type { SubscriptionSettings, RealtimeEvent } from '@/lib/realtime';
+import { subscribeRealtime } from '@/lib/realtime-client';
 
 export type { SubscriptionSettings };
 
@@ -50,9 +51,11 @@ const SubscriptionContext = React.createContext<SubscriptionSettings>(DEFAULT_SE
 
 export function SubscriptionProvider({
   initialSettings,
+  realtimeEnabled = false,
   children,
 }: {
   initialSettings?: SubscriptionSettings;
+  realtimeEnabled?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -127,54 +130,27 @@ export function SubscriptionProvider({
     return () => window.removeEventListener(WINDOW_EVENT_NAME, handleEvent);
   }, [applySettings]);
 
-  // 3. SSE stream listener (/api/realtime) — delivers real-time updates to all connected clients
+  // 3. Shared SSE stream listener (/api/realtime) — active for signed-in users only
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !realtimeEnabled) return;
+    return subscribeRealtime((parsed: RealtimeEvent) => {
+      if (parsed.type === 'subscription_settings_updated' && parsed.settings) {
+        applySettings(parsed.settings);
+      }
+    });
+  }, [applySettings, realtimeEnabled]);
+
+  // 4. Tab visibility / focus sync (throttled at 30s — no continuous 3s polling loop)
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    let source: EventSource | null = null;
-    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      source = new EventSource('/api/realtime');
-
-      source.onmessage = (e) => {
-        if (!e.data) return;
-        try {
-          const parsed = JSON.parse(e.data) as RealtimeEvent;
-          if (parsed.type === 'subscription_settings_updated' && parsed.settings) {
-            applySettings(parsed.settings);
-          }
-        } catch {
-          /* ignore ping comments or non-JSON payloads */
-        }
-      };
-
-      source.onerror = () => {
-        if (source?.readyState === EventSource.CLOSED) {
-          reconnectTimeout = setTimeout(connect, 5000);
-        }
-      };
-    };
-
-    if (document.readyState === 'complete') {
-      connect();
-    } else {
-      window.addEventListener('load', connect, { once: true });
-    }
-
-    return () => {
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      source?.close();
-    };
-  }, [applySettings]);
-
-  // 4. Tab visibility / focus sync & polling fallback (cross-device & serverless realtime sync)
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
+    let lastSyncAt = Date.now();
 
     const syncSettings = async () => {
       if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSyncAt < 30_000) return;
+      lastSyncAt = Date.now();
       try {
-        const res = await fetch('/api/subscription-settings', { cache: 'no-store' });
+        const res = await fetch('/api/subscription-settings');
         if (res.ok) {
           const json = await res.json();
           if (json?.data) {
@@ -186,21 +162,12 @@ export function SubscriptionProvider({
       }
     };
 
-    // Immediate check on focus/visibility change
     document.addEventListener('visibilitychange', syncSettings);
     window.addEventListener('focus', syncSettings);
-
-    // Active polling every 3 seconds while visible to guarantee instant cross-device updates
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        syncSettings();
-      }
-    }, 3000);
 
     return () => {
       document.removeEventListener('visibilitychange', syncSettings);
       window.removeEventListener('focus', syncSettings);
-      clearInterval(timer);
     };
   }, [applySettings]);
 

@@ -12,6 +12,7 @@ import { cleanContact } from '@/lib/contact';
 import { francsToMinor } from '@/lib/utils';
 import { canonicalSkill } from '@/lib/skills';
 import { Prisma } from '@prisma/client';
+import { notifyPublicDiscovery } from '@/lib/indexnow';
 
 const patchSchema = z.object({ status: z.enum(['OPEN', 'CLOSED']) });
 
@@ -56,6 +57,7 @@ export const PUT = route(async (req: NextRequest, ctx: { params: { id: string } 
     status: 'OPEN',
     reason: 'edited',
   });
+  notifyPublicDiscovery([`/jobs/${ctx.params.id}`]);
   return jsonOk({ id: ctx.params.id });
 });
 
@@ -75,6 +77,7 @@ export const PATCH = route(async (req: NextRequest, ctx: { params: { id: string 
     // Closing fills the position: cascade pending applicants to POSITION_FILLED
     // and close the job atomically, notifying each in real time (§10).
     const filledOthers = await cascadeJobFilled(ctx.params.id);
+    notifyPublicDiscovery([`/jobs/${ctx.params.id}`]);
     return jsonOk({ ok: true, status, filledOthers });
   }
 
@@ -89,6 +92,7 @@ export const PATCH = route(async (req: NextRequest, ctx: { params: { id: string 
     status,
     reason: 'reopened',
   });
+  notifyPublicDiscovery([`/jobs/${ctx.params.id}`]);
 
   return jsonOk({ ok: true, status });
 });

@@ -4,10 +4,8 @@ import { Link } from '@/i18n/routing';
 import { Prose } from '@/components/shared/prose';
 import { Button } from '@/components/ui/button';
 import { getCurrentUser } from '@/lib/auth';
-import { env } from '@/lib/env';
+import { buildLocaleAlternates, buildLocaleUrl, socialTitle } from '@/lib/seo';
 import { DeleteAccountCard } from '@/components/profile/delete-account-card';
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
 
 export const dynamic = 'force-dynamic';
 
@@ -16,23 +14,18 @@ export async function generateMetadata({
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
+  const title = 'Delete Account & Data';
   return {
-    title: 'Delete Account & Data | Zenova Rwanda',
+    title,
     description:
       'How to permanently delete your Zenova Rwanda account and personal data in-app or online.',
-    alternates: {
-      canonical: `${BASE}/en/delete-account`,
-      languages: {
-        en: `${BASE}/en/delete-account`,
-        rw: `${BASE}/rw/delete-account`,
-        fr: `${BASE}/fr/delete-account`,
-      },
-    },
+    alternates: buildLocaleAlternates(params.locale, '/delete-account'),
     openGraph: {
-      title: 'Delete Account & Data | Zenova Rwanda',
+      title: socialTitle(title),
       description: 'Request immediate deletion of your Zenova account and personal data.',
-      url: `${BASE}/${params.locale}/delete-account`,
+      url: buildLocaleUrl(params.locale, '/delete-account'),
       type: 'website',
+      locale: params.locale,
     },
   };
 }

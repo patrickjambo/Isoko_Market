@@ -20,32 +20,37 @@ import { prisma } from '@/lib/prisma';
 import { storeName } from '@/lib/store';
 import { matchScore } from '@/lib/skills';
 import { getFeatureFlags } from '@/lib/feature-flags';
-import { env } from '@/lib/env';
+import {
+  NOINDEX_ROBOTS,
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
-const LOCALES = ['en', 'rw', 'fr'] as const;
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const title = 'Jobs in Rwanda — Find Work & Gigs | Zenova Rwanda';
+  const flags = await getFeatureFlags();
+  if (!flags.jobsEnabled) {
+    return { title: 'Jobs in Rwanda', robots: NOINDEX_ROBOTS };
+  }
+  const BASE = getCanonicalBaseUrl();
+  const title = 'Jobs in Rwanda — Find Work & Gigs';
   const description =
     'Browse open jobs, gigs, and freelance opportunities in Kigali and across Rwanda. Apply directly on Zenova Rwanda — Rwanda\'s trusted jobs & marketplace platform.';
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en/jobs`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `${BASE}/${l}/jobs`])),
-    },
+    alternates: buildLocaleAlternates(params.locale, '/jobs'),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/jobs`,
+      url: buildLocaleUrl(params.locale, '/jobs'),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Jobs in Rwanda on Zenova' }],
       type: 'website',
@@ -53,7 +58,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },

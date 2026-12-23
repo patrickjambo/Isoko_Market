@@ -1,14 +1,15 @@
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { ApiError } from '@/lib/api';
 import { adminRoute } from '@/lib/admin-route';
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/audit';
 import { emitAdmin } from '@/lib/admin-realtime';
-import { getPlatformSettings } from '@/lib/commission';
+import { getFreshPlatformSettings } from '@/lib/commission';
 
 /** GET /api/admin/settings/commission — the current commission configuration. */
 export const GET = adminRoute('settings.view', async () => {
-  const settings = await getPlatformSettings();
+  const settings = await getFreshPlatformSettings();
   return { data: { settings } };
 });
 
@@ -32,7 +33,7 @@ const schema = z.object({
  */
 export const PATCH = adminRoute('settings.manage', async (req, _ctx, { admin }) => {
   const input = schema.parse(await req.json().catch(() => ({})));
-  const before = await getPlatformSettings();
+  const before = await getFreshPlatformSettings();
 
   // Merge to validate the resulting state (not just the delta).
   const next = { ...before, ...input };
@@ -73,6 +74,7 @@ export const PATCH = adminRoute('settings.manage', async (req, _ctx, { admin }) 
     },
   });
 
+  revalidateTag('platform-settings');
   await emitAdmin('settings.updated', 'Commission settings updated');
 
   return { data: { settings }, meta: { audit: log } };

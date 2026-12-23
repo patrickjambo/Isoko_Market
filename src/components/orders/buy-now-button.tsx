@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { ShoppingBag, ShieldAlert, Loader2, Smartphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/routing';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import {
@@ -19,44 +20,76 @@ import { useSession } from '@/components/providers';
 import { apiFetch } from '@/lib/admin-client';
 import { formatRWF } from '@/lib/utils';
 
+export type OrderVariantOption = {
+  id: string;
+  name: string;
+  sellingPrice: number | null;
+  availableStock: number;
+};
+
 /**
- * "Buy Now" for the MANUAL peer-to-peer flow (Section 6). One order-summary
- * screen, then the buyer lands on the order page where they see the seller's
- * MoMo/Airtel number to pay and confirm. Gated: a seller must have set a payout
- * number before their listings can be ordered (mirrors "verification unlocks
- * reach").
+ * "Buy Now" for manual P2P / direct store catalog ordering.
+ * Supports marketplace listings, inventory-only store catalog products,
+ * optional product variants, and selectable quantities.
  */
 export function BuyNowButton({
   listingId,
+  storeProductId,
   price,
   fee = 0,
   locale,
+  maxQuantity,
+  variants,
+  compact = false,
+  label,
 }: {
-  listingId: string;
+  listingId?: string;
+  storeProductId?: string;
   price: number;
-  /** Platform commission (RWF minor units) deducted from the seller's payout. */
   fee?: number;
   locale: string;
+  maxQuantity?: number | null;
+  variants?: OrderVariantOption[];
+  compact?: boolean;
+  label?: string;
 }) {
   const t = useTranslations('orders');
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
   const user = useSession();
+
+  const availableVariants = useMemo(
+    () => (variants ?? []).filter((v) => v.availableStock > 0),
+    [variants]
+  );
+  const hasVariants = (variants?.length ?? 0) > 0;
+
   const [open, setOpen] = useState(false);
   const [delivery, setDelivery] = useState('pickup');
+  const [variantId, setVariantId] = useState<string>(availableVariants[0]?.id ?? '');
+  const [quantity, setQuantity] = useState<number>(1);
   const [busy, setBusy] = useState(false);
+
+  const chosenVariant = availableVariants.find((v) => v.id === variantId) ?? availableVariants[0] ?? null;
+  const unitPrice = chosenVariant?.sellingPrice ?? price;
+  const effectiveMax = chosenVariant ? chosenVariant.availableStock : maxQuantity;
+  const clampedQty =
+    effectiveMax != null && effectiveMax > 0
+      ? Math.min(Math.max(1, quantity), effectiveMax)
+      : Math.max(1, quantity);
+  const totalAmount = unitPrice * clampedQty;
 
   if (price <= 0) return null;
 
   if (!user) {
-    // Preserve the listing they were about to buy through sign-up (§5).
     return (
       <Button
         variant="accent"
+        size={compact ? 'sm' : 'default'}
         onClick={() => router.push(`/register?returnTo=${encodeURIComponent(pathname)}`)}
       >
-        <ShoppingBag className="h-4 w-4" /> {t('buyNow')}
+        <ShoppingBag className="h-4 w-4" /> {label ?? t('buyNow')}
       </Button>
     );
   }
@@ -67,7 +100,13 @@ export function BuyNowButton({
       const { data } = await apiFetch<{ orderId: string }>('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ listingId, deliveryMethod: delivery }),
+        body: JSON.stringify({
+          ...(listingId ? { listingId } : {}),
+          ...(storeProductId ? { storeProductId } : {}),
+          ...(hasVariants && chosenVariant ? { variantId: chosenVariant.id } : {}),
+          quantity: clampedQty,
+          deliveryMethod: delivery,
+        }),
       });
       toast(t('orderPlaced'), 'success');
       router.push(`/orders/${data.orderId}`);
@@ -80,8 +119,8 @@ export function BuyNowButton({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="accent">
-          <ShoppingBag className="h-4 w-4" /> {t('buyNow')}
+        <Button variant="accent" size={compact ? 'sm' : 'default'} disabled={hasVariants && availableVariants.length === 0}>
+          <ShoppingBag className="h-4 w-4" /> {label ?? t('buyNow')}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -92,9 +131,9 @@ export function BuyNowButton({
           <div className="rounded-lg bg-secondary/50 p-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{t('youPay')}</span>
-              <span className="text-xl font-extrabold text-primary">{formatRWF(price, locale)}</span>
+              <span className="text-xl font-extrabold text-primary">{formatRWF(totalAmount, locale)}</span>
             </div>
-            {fee > 0 && (
+            {fee > 0 && clampedQty === 1 && (
               <div className="mt-2 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
                 <div className="flex items-center justify-between">
                   <span>{t('platformFee')}</span>
@@ -102,11 +141,43 @@ export function BuyNowButton({
                 </div>
                 <div className="flex items-center justify-between">
                   <span>{t('sellerReceives')}</span>
-                  <span className="font-semibold text-foreground">{formatRWF(price - fee, locale)}</span>
+                  <span className="font-semibold text-foreground">{formatRWF(totalAmount - fee, locale)}</span>
                 </div>
               </div>
             )}
           </div>
+
+          {hasVariants && (
+            <div className="space-y-1.5">
+              <Label htmlFor="order-variant">{t('selectOption')}</Label>
+              <Select
+                id="order-variant"
+                value={chosenVariant?.id ?? ''}
+                onChange={(e) => setVariantId(e.target.value)}
+              >
+                {variants!.map((v) => (
+                  <option key={v.id} value={v.id} disabled={v.availableStock <= 0}>
+                    {v.name} — {formatRWF(v.sellingPrice ?? price, locale)} (
+                    {v.availableStock > 0 ? `${v.availableStock} left` : 'Out of stock'})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+
+          {(effectiveMax == null || effectiveMax > 1) && (
+            <div className="space-y-1.5">
+              <Label htmlFor="order-qty">{t('quantity')}</Label>
+              <Input
+                id="order-qty"
+                type="number"
+                min={1}
+                max={effectiveMax ?? 100}
+                value={clampedQty}
+                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+              />
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="delivery">{t('deliveryMethod')}</Label>

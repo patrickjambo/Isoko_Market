@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { Logo } from '@/components/brand/logo';
 import { LocaleSwitcher } from '@/components/nav/locale-switcher';
 import { AuthBack } from '@/components/nav/auth-back';
+import { NOINDEX_ROBOTS } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  robots: NOINDEX_ROBOTS,
+};
 
 /** Minimal, focused chrome for onboarding — no bottom nav, one clear task. */
 export default function AuthLayout({

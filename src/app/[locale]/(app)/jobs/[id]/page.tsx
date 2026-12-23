@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale, getLocale } from 'next-intl/server';
-import { env } from '@/lib/env';
 import { MapPin, Users, Wallet, Sparkles, Navigation, FileText, Pencil } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +21,13 @@ import { prisma } from '@/lib/prisma';
 import { timeAgo } from '@/lib/utils';
 import { matchScore, labelForSkill } from '@/lib/skills';
 import { getFeatureFlags } from '@/lib/feature-flags';
+import {
+  NOINDEX_ROBOTS,
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,37 +37,33 @@ export async function generateMetadata({
 }: {
   params: { locale: string; id: string };
 }): Promise<Metadata> {
-  const job = await getJob(params.id);
-  if (!job || job.status === 'CLOSED') return {};
+  const [flags, job] = await Promise.all([getFeatureFlags(), getJob(params.id)]);
+  if (!flags.jobsEnabled || !job || job.status === 'CLOSED') {
+    return { robots: NOINDEX_ROBOTS };
+  }
 
-  const BASE = env.NEXT_PUBLIC_APP_URL;
-  const LOCALES = ['en', 'rw', 'fr'] as const;
-
+  const BASE = getCanonicalBaseUrl();
   const employer = job.employer.businessName || job.employer.fullName;
   const location = job.location ? ` in ${job.location}` : ' in Rwanda';
   const jobType = job.type === 'GIG' ? 'Gig' : 'Job';
 
-  const title = `${job.title}${location} – ${jobType} Opportunity | Zenova Rwanda`;
+  const title = `${job.title}${location} – ${jobType} Opportunity`;
   const rawDesc = job.description?.replace(/\s+/g, ' ').trim() ?? '';
   const description = rawDesc.length > 155
     ? rawDesc.slice(0, 152) + '…'
     : rawDesc || `${jobType} opportunity: ${job.title}${location}. Posted by ${employer} on Zenova Rwanda.`;
 
-  const canonicalPath = `/en/jobs/${job.id}`;
+  const path = `/jobs/${job.id}`;
+  const canonicalUrl = buildLocaleUrl(params.locale, path);
 
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}${canonicalPath}`,
-      languages: Object.fromEntries(
-        LOCALES.map((l) => [l, `${BASE}/${l}/jobs/${job.id}`])
-      ),
-    },
+    alternates: buildLocaleAlternates(params.locale, path),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}${canonicalPath}`,
+      url: canonicalUrl,
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Zenova Rwanda Jobs' }],
       type: 'website',
@@ -69,7 +71,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },
@@ -167,15 +169,15 @@ export default async function JobDetailPage({
                 },
               },
               employmentType: job.type === 'GIG' ? 'TEMPORARY' : 'FULL_TIME',
-              url: `${env.NEXT_PUBLIC_APP_URL}/en/jobs/${job.id}`,
+              url: buildLocaleUrl(params.locale, `/jobs/${job.id}`),
               ...(job.payMin && {
                 baseSalary: {
                   '@type': 'MonetaryAmount',
                   currency: 'RWF',
                   value: {
                     '@type': 'QuantitativeValue',
-                    minValue: job.payMin,
-                    ...(job.payMax && { maxValue: job.payMax }),
+                    minValue: Math.round(job.payMin / 100),
+                    ...(job.payMax && { maxValue: Math.round(job.payMax / 100) }),
                     unitText: job.payPeriod ?? 'MONTH',
                   },
                 },
@@ -185,9 +187,9 @@ export default async function JobDetailPage({
               '@context': 'https://schema.org',
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: `${env.NEXT_PUBLIC_APP_URL}/en` },
-                { '@type': 'ListItem', position: 2, name: 'Jobs', item: `${env.NEXT_PUBLIC_APP_URL}/en/jobs` },
-                { '@type': 'ListItem', position: 3, name: job.title, item: `${env.NEXT_PUBLIC_APP_URL}/en/jobs/${job.id}` },
+                { '@type': 'ListItem', position: 1, name: 'Home', item: buildLocaleUrl(params.locale, '') },
+                { '@type': 'ListItem', position: 2, name: 'Jobs', item: buildLocaleUrl(params.locale, '/jobs') },
+                { '@type': 'ListItem', position: 3, name: job.title, item: buildLocaleUrl(params.locale, `/jobs/${job.id}`) },
               ],
             },
           ]),

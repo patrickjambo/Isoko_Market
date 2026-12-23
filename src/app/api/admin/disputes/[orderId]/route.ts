@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
 import { ApiError } from '@/lib/api';
 import { adminRoute } from '@/lib/admin-route';
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/audit';
 import { notify } from '@/lib/notifications';
 import { emitAdmin } from '@/lib/admin-realtime';
+import { fulfillReservationForOrder, releaseReservationForOrder } from '@/lib/store/inventory';
+import { syncOnlineOrderToStoreSale } from '@/lib/store/sales';
 
 const schema = z.object({
   resolution: z.enum(['BUYER', 'SELLER']),
@@ -14,10 +15,8 @@ const schema = z.object({
 
 /**
  * PATCH /api/admin/disputes/[orderId] — an admin arbitrates a disputed order.
- * Favour the BUYER → the order is cancelled and the listing relisted; favour the
- * SELLER → the order is completed. The linked report is resolved, both parties
- * are notified with the decision, and the action is audited. Money moved off
- * platform (manual P2P), so this records the outcome rather than moving funds.
+ * Favour the BUYER → the order is cancelled and the listing/stock released; favour the
+ * SELLER → the order is completed and stock fulfilled.
  */
 export const PATCH = adminRoute(
   'moderation.resolve',
@@ -29,11 +28,14 @@ export const PATCH = adminRoute(
       select: {
         id: true,
         status: true,
+        quantity: true,
+        itemTitle: true,
         buyerId: true,
         sellerId: true,
         listingId: true,
         disputeReportId: true,
-        listing: { select: { title: true } },
+        listing: { select: { title: true, stockQty: true } },
+        storeProduct: { select: { name: true } },
       },
     });
     if (!order) throw new ApiError('NOT_FOUND', 'Order not found.');
@@ -41,18 +43,31 @@ export const PATCH = adminRoute(
 
     const forBuyer = resolution === 'BUYER';
     const newStatus = forBuyer ? 'CANCELLED' : 'COMPLETED';
+    const itemLabel = order.listing?.title ?? order.itemTitle ?? order.storeProduct?.name ?? 'Order item';
 
-    const tx: Prisma.PrismaPromise<unknown>[] = [
-      prisma.order.update({ where: { id: order.id }, data: { status: newStatus } }),
-    ];
-    // Buyer's favour → the sale falls through, so put the item back on the market.
-    if (forBuyer) {
-      tx.push(prisma.listing.update({ where: { id: order.listingId }, data: { status: 'ACTIVE' } }));
-    }
-    if (order.disputeReportId) {
-      tx.push(prisma.report.update({ where: { id: order.disputeReportId }, data: { status: 'RESOLVED' } }));
-    }
-    await prisma.$transaction(tx);
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({ where: { id: order.id }, data: { status: newStatus } });
+      if (forBuyer) {
+        const released = await releaseReservationForOrder(tx, order.id, admin.id, 'Dispute resolved in buyer favour');
+        if (!released && order.listingId) {
+          await tx.listing.update({
+            where: { id: order.listingId },
+            data: {
+              status: 'ACTIVE',
+              ...(order.listing?.stockQty !== null && order.listing?.stockQty !== undefined
+                ? { stockQty: { increment: order.quantity } }
+                : {}),
+            },
+          });
+        }
+      } else {
+        await fulfillReservationForOrder(tx, order.id, admin.id);
+      }
+      await syncOnlineOrderToStoreSale(tx, order.id);
+      if (order.disputeReportId) {
+        await tx.report.update({ where: { id: order.disputeReportId }, data: { status: 'RESOLVED' } });
+      }
+    });
 
     const log = await audit({
       actorId: admin.id,
@@ -66,15 +81,13 @@ export const PATCH = adminRoute(
 
     // Notify both sides with the outcome.
     const title = 'Dispute resolved';
-    const body = note
-      ? `"${order.listing.title}": ${note}`
-      : `A decision was made on "${order.listing.title}".`;
+    const body = note ? `"${itemLabel}": ${note}` : `A decision was made on "${itemLabel}".`;
     await Promise.all([
       notify({ userId: order.buyerId, type: 'SYSTEM', title, body, href: `/orders/${order.id}` }),
       notify({ userId: order.sellerId, type: 'SYSTEM', title, body, href: `/orders/${order.id}` }),
     ]);
 
-    await emitAdmin('report.created', `Dispute resolved: ${order.listing.title}`);
+    await emitAdmin('report.created', `Dispute resolved: ${itemLabel}`);
 
     return { data: { status: newStatus }, meta: { audit: log } };
   }

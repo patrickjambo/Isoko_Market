@@ -118,6 +118,7 @@ export function VerificationPromptModal() {
     if (!user || status === 'VERIFIED' || status === 'PENDING') return;
 
     async function checkVerification() {
+      if (document.visibilityState !== 'visible') return;
       try {
         const res = await fetch('/api/verification');
         if (res.ok) {
@@ -136,7 +137,7 @@ export function VerificationPromptModal() {
 
     const onFocus = () => void checkVerification();
     window.addEventListener('focus', onFocus);
-    const interval = setInterval(checkVerification, 30_000);
+    const interval = setInterval(checkVerification, 60_000);
 
     return () => {
       window.removeEventListener('focus', onFocus);

@@ -65,16 +65,20 @@ export async function notify(params: {
     ? `conv-${conversationId}`
     : `notif-${params.type.toLowerCase()}-${notification.id}`;
 
-  background(() =>
-    sendPushNotification({
+  background(async () => {
+    const unreadCount = await prisma.notification
+      .count({ where: { userId: params.userId, readAt: null } })
+      .catch(() => undefined);
+    await sendPushNotification({
       userId: params.userId,
       title: params.title,
       body: params.body,
       url: params.href,
       tag,
       type: params.type,
-    })
-  );
+      unreadCount,
+    });
+  });
 
   // Email fallback for offline users — runs AFTER the response so it never blocks
   // the caller, but via waitUntil so it actually completes on serverless (a bare

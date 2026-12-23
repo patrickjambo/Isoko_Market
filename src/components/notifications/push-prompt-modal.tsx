@@ -38,12 +38,41 @@ export function PushPromptModal() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Only prompt authenticated users who haven't subscribed or snoozed
     if (!user) return;
     if (!isPushNotificationSupported()) return;
 
     const permission = getNotificationPermissionState();
-    if (permission === 'granted' || permission === 'denied') return;
+    let isMounted = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    // If permission was already granted on this smartphone/laptop, automatically
+    // ensure its push subscription is registered & synced for the current user.
+    if (permission === 'granted') {
+      const syncKey = 'zenova_push_synced_uid';
+      let alreadySyncedForUser = false;
+      try {
+        alreadySyncedForUser = sessionStorage.getItem(syncKey) === user.id;
+      } catch {
+        /* ignore */
+      }
+
+      if (!alreadySyncedForUser) {
+        subscribeToPushNotifications()
+          .then((res) => {
+            if (res.success) {
+              try {
+                sessionStorage.setItem(syncKey, user.id);
+              } catch {
+                /* ignore */
+              }
+            }
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+
+    if (permission === 'denied') return;
 
     // Check if prompt was recently snoozed
     try {
@@ -55,23 +84,17 @@ export function PushPromptModal() {
       /* ignore storage access error */
     }
 
-    let isMounted = true;
-
-    // Check if the device is already subscribed
+    // Check if the device is already subscribed; otherwise prompt after brief engagement
     getActivePushSubscription().then((sub) => {
-      if (!isMounted) return;
-      if (sub) return;
-
-      // Natural delay of 3 seconds so user is engaged first
-      const timer = setTimeout(() => {
+      if (!isMounted || sub) return;
+      timer = setTimeout(() => {
         if (isMounted) setOpen(true);
       }, 3000);
-
-      return () => clearTimeout(timer);
     });
 
     return () => {
       isMounted = false;
+      if (timer) clearTimeout(timer);
     };
   }, [user]);
 

@@ -40,28 +40,30 @@ import { getFeatureFlags } from '@/lib/feature-flags';
 import { CommunitySection } from '@/components/landing/community-section';
 import { WhatsAppHelpBanner } from '@/components/support/whatsapp-support';
 
-const BASE = env.NEXT_PUBLIC_APP_URL;
-const LOCALES = ['en', 'rw', 'fr'] as const;
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const title = 'Zenova Rwanda | Buy & Sell — Online Marketplace, Services & Jobs';
+  const BASE = getCanonicalBaseUrl();
+  const title = 'Buy & Sell — Online Marketplace, Services & Jobs';
   const description =
     'Shop thousands of listings or sell your items on Zenova Rwanda — Rwanda\'s trusted online marketplace for products, services, and jobs. Verified sellers, secure payments, available in Kinyarwanda, English & French.';
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `${BASE}/${l}`])),
-    },
+    alternates: buildLocaleAlternates(params.locale, ''),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}`,
+      url: buildLocaleUrl(params.locale, ''),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Zenova Rwanda — Buy & Sell Marketplace' }],
       type: 'website',
@@ -69,7 +71,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },
@@ -129,10 +131,8 @@ export default async function HomePage({ params }: { params: { locale: string } 
 
   return (
     <div>
-      {/* Auto-refresh the home feed on a visibility-aware interval aligned with
-          the 30s data cache (getPlatformStats/getFeaturedListings…) — new posts
-          appear on their own without re-querying the DB every tick. */}
-      <PollRefresh intervalMs={30000} />
+      {/* Refresh home feed for signed-in users every 60s when tab is visible */}
+      {user && <PollRefresh intervalMs={60000} />}
 
       {/* One-time welcome nudge toward the chosen onboarding path (Visitor §6) */}
       {user && (

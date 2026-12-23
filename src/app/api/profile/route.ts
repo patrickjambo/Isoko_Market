@@ -44,7 +44,7 @@ export const PATCH = route(async (req: NextRequest) => {
   if (input.paymentNumber && updated.paymentNumber) {
     const waiting = await prisma.order.findMany({
       where: { sellerId: user.id, status: 'PENDING_PAYMENT', sellerPayoutNumber: null },
-      select: { id: true, buyerId: true, listing: { select: { title: true } } },
+      select: { id: true, buyerId: true, itemTitle: true, listing: { select: { title: true } } },
     });
     if (waiting.length > 0) {
       const method = updated.paymentProvider === 'airtel_money' ? 'manual_airtel' : 'manual_momo';
@@ -54,11 +54,12 @@ export const PATCH = route(async (req: NextRequest) => {
       });
       await Promise.all(
         waiting.map(async (o) => {
+          const itemLabel = o.listing?.title ?? o.itemTitle ?? 'your order';
           await notify({
             userId: o.buyerId,
             type: 'PAYMENT',
             title: 'Seller added payment details',
-            body: `You can now pay for "${o.listing.title}". Open the order to see the number.`,
+            body: `You can now pay for "${itemLabel}". Open the order to see the number.`,
             href: `/orders/${o.id}`,
             payload: { orderId: o.id },
           });

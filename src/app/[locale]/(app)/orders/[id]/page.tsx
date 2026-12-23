@@ -36,6 +36,7 @@ export default async function OrderDetailPage({
     where: { id: params.id },
     include: {
       listing: { select: { id: true, title: true, images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } } } },
+      storeProduct: { select: { id: true, name: true, photoUrls: true } },
       buyer: { select: { id: true, fullName: true } },
       seller: { select: { id: true, fullName: true, isVerified: true, verificationStatus: true, paymentNumber: true, paymentProvider: true } },
     },
@@ -44,6 +45,8 @@ export default async function OrderDetailPage({
   // Access gate via the shared authorizer (rule 5). Non-participants get a 404.
   if (!(await can(user, 'order:view', order))) notFound();
   const role = order.buyerId === user.id ? 'buyer' : 'seller';
+  const orderThumb = order.listing?.images[0]?.url ?? order.storeProduct?.photoUrls[0] ?? null;
+  const orderItemName = order.listing?.title ?? order.itemTitle ?? order.storeProduct?.name ?? 'Store item';
 
   // Prefer the snapshot; fall back to the seller's current number so an order
   // placed before they set a payout reveals it the moment they add one.
@@ -64,8 +67,8 @@ export default async function OrderDetailPage({
       {/* Item + status */}
       <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-          {order.listing.images[0] ? (
-            <Image src={order.listing.images[0].url} alt="" fill sizes="64px" className="object-cover" />
+          {orderThumb ? (
+            <Image src={orderThumb} alt="" fill sizes="64px" className="object-cover" />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <ImageOff className="h-5 w-5" />
@@ -73,9 +76,19 @@ export default async function OrderDetailPage({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <Link href={`/marketplace/${order.listing.id}`} className="truncate font-semibold hover:text-primary">
-            {order.listing.title}
-          </Link>
+          {order.listing ? (
+            <Link href={`/marketplace/${order.listing.id}`} className="truncate font-semibold hover:text-primary">
+              {orderItemName}
+              {order.variantName ? ` (${order.variantName})` : ''}
+              {order.quantity > 1 ? ` × ${order.quantity}` : ''}
+            </Link>
+          ) : (
+            <Link href={`/profile/${order.seller.id}#store`} className="truncate font-semibold hover:text-primary">
+              {orderItemName}
+              {order.variantName ? ` (${order.variantName})` : ''}
+              {order.quantity > 1 ? ` × ${order.quantity}` : ''}
+            </Link>
+          )}
           <p className="text-lg font-extrabold text-primary">{formatRWF(order.amount, params.locale)}</p>
         </div>
         <OrderStatusBadge status={order.status} />

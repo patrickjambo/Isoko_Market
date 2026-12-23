@@ -2,34 +2,36 @@ import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { Prose } from '@/components/shared/prose';
 import { getFeatureFlags } from '@/lib/feature-flags';
-import { env } from '@/lib/env';
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const title = 'Terms of Service | Zenova Rwanda';
+  const BASE = getCanonicalBaseUrl();
+  const title = 'Terms of Service';
   const description =
     'Zenova Rwanda terms of use: free listings, verified sellers, trust & safety rules, mobile money payments, and your rights as a buyer or seller.';
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en/terms`,
-      languages: { en: `${BASE}/en/terms`, rw: `${BASE}/rw/terms`, fr: `${BASE}/fr/terms` },
-    },
+    alternates: buildLocaleAlternates(params.locale, '/terms'),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/terms`,
+      url: buildLocaleUrl(params.locale, '/terms'),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Zenova Rwanda Terms' }],
       type: 'website',
+      locale: params.locale,
     },
-    twitter: { card: 'summary', title, description },
+    twitter: { card: 'summary', title: socialTitle(title), description },
   };
 }
 

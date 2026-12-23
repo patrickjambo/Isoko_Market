@@ -2,15 +2,19 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Prose } from '@/components/shared/prose';
 import { getFeatureFlags } from '@/lib/feature-flags';
-import { env } from '@/lib/env';
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const BASE = env.NEXT_PUBLIC_APP_URL;
-  const LOCALES = ['en', 'rw', 'fr'] as const;
+  const BASE = getCanonicalBaseUrl();
 
   const title = 'How Zenova Works — Buy, Sell, and Find Work in Rwanda';
   const description =
@@ -19,14 +23,11 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en/how-it-works`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `${BASE}/${l}/how-it-works`])),
-    },
+    alternates: buildLocaleAlternates(params.locale, '/how-it-works'),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/how-it-works`,
+      url: buildLocaleUrl(params.locale, '/how-it-works'),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'How Zenova Works' }],
       type: 'website',
@@ -34,7 +35,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },

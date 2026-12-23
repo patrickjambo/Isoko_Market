@@ -6,11 +6,14 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { getCurrentUser, touchLastActive } from '@/lib/auth';
 import { toSessionUser } from '@/lib/serialize';
 import { env } from '@/lib/env';
+import { getCanonicalBaseUrl } from '@/lib/seo';
 import { Providers } from '@/components/providers';
 import { getFeatureFlags } from '@/lib/feature-flags';
 import { getPlatformSettings } from '@/lib/commission';
 import { ServiceWorkerRegister } from '@/components/shared/service-worker-register';
 import '../globals.css';
+
+const CANONICAL_BASE = getCanonicalBaseUrl();
 
 export const metadata: Metadata = {
   title: {
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
   description:
     'Rwanda\'s trusted online marketplace. Buy, sell, find services and jobs near you. Verified sellers, secure payments, in Kinyarwanda, English & French.',
   applicationName: 'Zenova Rwanda | Buy & Sell',
-  metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
+  metadataBase: new URL(CANONICAL_BASE),
   manifest: '/manifest.webmanifest',
   keywords: [
     'Zenova Rwanda',
@@ -42,10 +45,10 @@ export const metadata: Metadata = {
     title: 'Zenova Rwanda | Buy & Sell — Marketplace, Services & Jobs',
     description:
       'Rwanda\'s trusted online marketplace. Buy, sell, find services and jobs with verified people across Kigali and Rwanda.',
-    url: env.NEXT_PUBLIC_APP_URL,
+    url: CANONICAL_BASE,
     images: [
       {
-        url: `${env.NEXT_PUBLIC_APP_URL}/og-default.png`,
+        url: `${CANONICAL_BASE}/og-default.png`,
         width: 1200,
         height: 630,
         alt: 'Zenova Rwanda — Buy & Sell Marketplace',
@@ -56,7 +59,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Zenova Rwanda | Buy & Sell',
     description: 'Rwanda\'s trusted online marketplace for buying, selling, finding services and jobs.',
-    images: [`${env.NEXT_PUBLIC_APP_URL}/og-default.png`],
+    images: [`${CANONICAL_BASE}/og-default.png`],
   },
   icons: {
     icon: [
@@ -111,11 +114,14 @@ export default async function LocaleLayout({
     getFeatureFlags(),
     getPlatformSettings(),
   ]);
-  // Fire-and-forget: update the user's lastActiveAt timestamp. Guard is already
-  // on `user` (void is a no-op if null), but the explicit `if` avoids scheduling
-  // the micro-task entirely on unauthenticated requests — a marginal win on every
-  // page load by anonymous visitors.
-  if (user) void touchLastActive(user.id);
+  // Throttle lastActiveAt writes to once every 5 minutes per user so browsing
+  // never causes continuous DB write contention on the User table.
+  if (
+    user &&
+    (!user.lastActiveAt || Date.now() - user.lastActiveAt.getTime() > 5 * 60_000)
+  ) {
+    void touchLastActive(user.id);
+  }
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -130,10 +136,10 @@ export default async function LocaleLayout({
                 '@type': 'Organization',
                 name: 'Zenova Rwanda',
                 alternateName: ['Zenova', 'Zenova Rwanda | Buy & Sell', 'zenova.rw'],
-                url: env.NEXT_PUBLIC_APP_URL,
+                url: CANONICAL_BASE,
                 logo: {
                   '@type': 'ImageObject',
-                  url: `${env.NEXT_PUBLIC_APP_URL}/icon-512.png`,
+                  url: `${CANONICAL_BASE}/icon-512.png`,
                   width: 512,
                   height: 512,
                 },
@@ -155,7 +161,7 @@ export default async function LocaleLayout({
                 '@type': 'WebSite',
                 name: 'Zenova Rwanda | Buy & Sell',
                 alternateName: ['Zenova', 'Zenova Rwanda', 'zenova.rw', 'Zenova Market'],
-                url: env.NEXT_PUBLIC_APP_URL,
+                url: CANONICAL_BASE,
                 description:
                   "Rwanda's trusted online marketplace. Buy, sell, find services and jobs across Kigali and all of Rwanda.",
                 inLanguage: ['en', 'rw', 'fr'],
@@ -163,7 +169,7 @@ export default async function LocaleLayout({
                   '@type': 'SearchAction',
                   target: {
                     '@type': 'EntryPoint',
-                    urlTemplate: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace?q={search_term_string}`,
+                    urlTemplate: `${CANONICAL_BASE}/${locale}/marketplace?q={search_term_string}`,
                   },
                   'query-input': 'required name=search_term_string',
                 },

@@ -29,12 +29,14 @@ import { categoryName } from '@/lib/i18n-helpers';
 import { districtCentroid } from '@/lib/rwanda';
 import { storeName } from '@/lib/store';
 import { prisma } from '@/lib/prisma';
-import { env } from '@/lib/env';
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
-const LOCALES = ['en', 'rw', 'fr'] as const;
 
 export async function generateMetadata({
   params,
@@ -43,27 +45,72 @@ export async function generateMetadata({
   params: { locale: string };
   searchParams: Record<string, string | undefined>;
 }): Promise<Metadata> {
+  const BASE = getCanonicalBaseUrl();
   const q = searchParams.q?.trim();
-  const title = q
-    ? `"${q}" — Marketplace | Zenova Rwanda`
-    : 'Marketplace — Buy & Sell Products and Services | Zenova Rwanda';
-  const description = q
-    ? `Search results for "${q}" on Zenova Rwanda. Find products, services, and sellers near you.`
-    : 'Browse thousands of listings on Zenova Rwanda — buy and sell products, find services, and connect with verified sellers across Kigali and Rwanda.';
+  const categoryId = searchParams.categoryId?.trim();
+  const kind = searchParams.kind;
+  const location = searchParams.location?.trim();
+  const pageNum = Math.max(1, Number(searchParams.page ?? 1) || 1);
+  const hasThinParams = Boolean(
+    q ||
+      searchParams.minPrice ||
+      searchParams.maxPrice ||
+      searchParams.condition ||
+      searchParams.specs ||
+      searchParams.lat ||
+      searchParams.sort ||
+      searchParams.hotDeals ||
+      pageNum > 1
+  );
 
-  const canonicalPath = `/en/marketplace`;
+  let categoryLabel: string | null = null;
+  if (categoryId) {
+    const cat = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { nameEn: true, nameRw: true, nameFr: true },
+    });
+    if (cat) categoryLabel = categoryName(cat, params.locale);
+  }
+
+  let title = 'Marketplace — Buy & Sell Products and Services';
+  let description =
+    'Browse listings on Zenova Rwanda — buy and sell products, find services, and connect with verified sellers across Kigali and Rwanda.';
+
+  if (q) {
+    title = `"${q}" — Marketplace Search`;
+    description = `Search results for "${q}" on Zenova Rwanda. Find products, services, and verified sellers near you.`;
+  } else if (categoryLabel && location) {
+    title = `${categoryLabel} in ${location} — Marketplace`;
+    description = `Shop ${categoryLabel} in ${location}, Rwanda on Zenova Rwanda. Verified local sellers and Mobile Money support.`;
+  } else if (categoryLabel) {
+    title = `${categoryLabel} in Rwanda — Marketplace`;
+    description = `Browse ${categoryLabel} listings across Kigali and Rwanda on Zenova Rwanda.`;
+  } else if (kind === 'SERVICE') {
+    title = 'Services in Rwanda — Skilled Artisans & Local Pros';
+    description =
+      'Find trusted technicians, artisans, rentals, and local services across Kigali and all 30 districts of Rwanda on Zenova.';
+  } else if (location) {
+    title = `Marketplace in ${location} — Products & Services`;
+    description = `Buy and sell products and book services in ${location} on Zenova Rwanda.`;
+  }
+
+  // Canonicalize clean category / service / base pages; keep noisy searches out of the index
+  const subPath =
+    !hasThinParams && categoryId
+      ? `/marketplace?categoryId=${categoryId}`
+      : !hasThinParams && kind === 'SERVICE'
+        ? '/marketplace?kind=SERVICE'
+        : '/marketplace';
 
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}${canonicalPath}`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `${BASE}/${l}/marketplace`])),
-    },
+    ...(hasThinParams ? { robots: { index: false, follow: true } } : {}),
+    alternates: buildLocaleAlternates(params.locale, subPath),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/marketplace`,
+      url: buildLocaleUrl(params.locale, subPath),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Zenova Rwanda Marketplace' }],
       type: 'website',
@@ -71,7 +118,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },
@@ -135,6 +182,34 @@ export default async function MarketplacePage({
 
   return (
     <div className="container py-6">
+      {items.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              name: searchParams.kind === 'SERVICE' ? 'Services in Rwanda' : 'Zenova Rwanda Marketplace',
+              url: buildLocaleUrl(
+                params.locale,
+                searchParams.categoryId
+                  ? `/marketplace?categoryId=${searchParams.categoryId}`
+                  : '/marketplace'
+              ),
+              mainEntity: {
+                '@type': 'ItemList',
+                numberOfItems: total,
+                itemListElement: items.slice(0, 12).map((item, idx) => ({
+                  '@type': 'ListItem',
+                  position: idx + 1,
+                  url: buildLocaleUrl(params.locale, `/marketplace/${item.id}`),
+                  name: item.title,
+                })),
+              },
+            }),
+          }}
+        />
+      )}
       <PageHeader
         icon={PackageSearch}
         eyebrow={t('eyebrow')}

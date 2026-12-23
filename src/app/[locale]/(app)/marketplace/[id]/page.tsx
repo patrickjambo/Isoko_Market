@@ -1,7 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { env } from '@/lib/env';
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 import { MapPin, Tag, Phone, Navigation } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { Badge } from '@/components/ui/badge';
@@ -45,14 +50,12 @@ export async function generateMetadata({
   const listing = await getListing(params.id);
   if (!listing || listing.status === 'REMOVED') return {};
 
-  const BASE = env.NEXT_PUBLIC_APP_URL;
-  const LOCALES = ['en', 'rw', 'fr'] as const;
-
+  const BASE = getCanonicalBaseUrl();
   const sellerName = listing.seller.businessName || listing.seller.fullName;
   const locationLabel = listing.location ? ` in ${listing.location}` : '';
   const kindLabel = listing.kind === 'SERVICE' ? 'Service' : 'For Sale';
 
-  const title = `${listing.title}${locationLabel} – ${kindLabel} | Zenova Rwanda`;
+  const title = `${listing.title}${locationLabel} – ${kindLabel}`;
   const rawDesc = listing.description?.replace(/\s+/g, ' ').trim() ?? '';
   const description = rawDesc.length > 155 ? rawDesc.slice(0, 152) + '…' : rawDesc ||
     `${listing.title} listed by ${sellerName}${locationLabel} on Zenova Rwanda marketplace.`;
@@ -63,21 +66,20 @@ export async function generateMetadata({
     ? firstImage.startsWith('http') ? firstImage : `${BASE}${firstImage}`
     : `${BASE}/icon-512.png`;
 
-  const canonicalPath = `/en/marketplace/${listing.id}`;
+  const path = `/marketplace/${listing.id}`;
+  const canonicalUrl = buildLocaleUrl(params.locale, path);
 
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}${canonicalPath}`,
-      languages: Object.fromEntries(
-        LOCALES.map((l) => [l, `${BASE}/${l}/marketplace/${listing.id}`])
-      ),
-    },
+    ...(listing.status !== 'ACTIVE' && listing.status !== 'SOLD'
+      ? { robots: { index: false, follow: true } }
+      : {}),
+    alternates: buildLocaleAlternates(params.locale, path),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}${canonicalPath}`,
+      url: canonicalUrl,
       siteName: 'Zenova Rwanda',
       images: [{ url: ogImage, width: 1200, height: 630, alt: listing.title }],
       type: 'website',
@@ -85,7 +87,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [ogImage],
     },
@@ -174,118 +176,143 @@ export default async function ListingDetailPage({
       <LiveItemStatus topic={`listing:${listing.id}`} />
 
       {/* ── Structured data: Product / Service + BreadcrumbList (Google Rich Results) ── */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify([
-            {
-              '@context': 'https://schema.org',
-              '@type': listing.kind === 'SERVICE' ? 'Service' : 'Product',
-              name: listing.title,
-              description: listing.description || listing.title,
-              image:
-                listing.images.length > 0
-                  ? listing.images.map((img) =>
-                      img.url.startsWith('http') ? img.url : `${env.NEXT_PUBLIC_APP_URL}${img.url}`
-                    )
-                  : [
-                      categoryFallbackImage(listing.category?.slug).startsWith('http')
-                        ? categoryFallbackImage(listing.category?.slug)
-                        : `${env.NEXT_PUBLIC_APP_URL}${categoryFallbackImage(listing.category?.slug)}`,
-                    ],
-              url: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace/${listing.id}`,
-              ...(listing.kind === 'SERVICE'
-                ? {
-                    provider: {
-                      '@type': 'Person',
-                      name: listing.seller.businessName || listing.seller.fullName,
+      {(() => {
+        const base = getCanonicalBaseUrl();
+        const listingUrl = buildLocaleUrl(params.locale, `/marketplace/${listing.id}`);
+        const effectivePrice =
+          isDiscountActive(listing) && listing.discountPrice != null
+            ? listing.discountPrice
+            : listing.price;
+        const effectiveStock = listing.storeProduct
+          ? Math.max(0, listing.storeProduct.physicalStock - listing.storeProduct.reservedStock)
+          : listing.stockQty;
+        const inStock =
+          listing.status === 'ACTIVE' && (effectiveStock === null || effectiveStock > 0);
+        const sellerType = listing.seller.businessName ? 'Organization' : 'Person';
+        const sellerDisplay = listing.seller.businessName || listing.seller.fullName;
+
+        return (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify([
+                {
+                  '@context': 'https://schema.org',
+                  '@type': listing.kind === 'SERVICE' ? 'Service' : 'Product',
+                  name: listing.title,
+                  description: listing.description || listing.title,
+                  image:
+                    listing.images.length > 0
+                      ? listing.images.map((img) =>
+                          img.url.startsWith('http') ? img.url : `${base}${img.url}`
+                        )
+                      : [
+                          categoryFallbackImage(listing.category?.slug).startsWith('http')
+                            ? categoryFallbackImage(listing.category?.slug)
+                            : `${base}${categoryFallbackImage(listing.category?.slug)}`,
+                        ],
+                  url: listingUrl,
+                  ...(listing.kind === 'SERVICE'
+                    ? {
+                        provider: {
+                          '@type': sellerType,
+                          name: sellerDisplay,
+                        },
+                        areaServed: listing.location
+                          ? { '@type': 'Place', name: listing.location }
+                          : { '@type': 'Country', name: 'Rwanda' },
+                        serviceType: listing.category
+                          ? categoryName(listing.category, params.locale)
+                          : 'Service',
+                      }
+                    : {
+                        category: listing.category
+                          ? categoryName(listing.category, params.locale)
+                          : undefined,
+                      }),
+                  offers: {
+                    '@type': 'Offer',
+                    ...(effectivePrice > 0
+                      ? {
+                          priceCurrency: 'RWF',
+                          price: (effectivePrice / 100).toFixed(0),
+                          priceValidUntil: (
+                            isDiscountActive(listing) && listing.discountEndsAt
+                              ? listing.discountEndsAt
+                              : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
+                          )
+                            .toISOString()
+                            .split('T')[0],
+                        }
+                      : {}),
+                    availability: inStock
+                      ? 'https://schema.org/InStock'
+                      : 'https://schema.org/OutOfStock',
+                    url: listingUrl,
+                    ...(listing.kind !== 'SERVICE'
+                      ? {
+                          itemCondition:
+                            listing.condition === 'NEW'
+                              ? 'https://schema.org/NewCondition'
+                              : listing.condition === 'LIKE_NEW'
+                                ? 'https://schema.org/LikeNewCondition'
+                                : listing.condition === 'FOR_PARTS'
+                                  ? 'https://schema.org/DamagedCondition'
+                                  : 'https://schema.org/UsedCondition',
+                        }
+                      : {}),
+                    seller: {
+                      '@type': sellerType,
+                      name: sellerDisplay,
+                      url: buildLocaleUrl(params.locale, `/profile/${listing.seller.id}`),
                     },
-                    areaServed: {
-                      '@type': 'Country',
-                      name: 'Rwanda',
-                    },
-                    serviceType: listing.category ? categoryName(listing.category, params.locale) : 'Service',
-                  }
-                : {
-                    brand: {
-                      '@type': 'Brand',
-                      name: listing.seller.businessName || 'Zenova Rwanda',
-                    },
-                    category: listing.category ? categoryName(listing.category, params.locale) : undefined,
-                  }),
-              offers: {
-                '@type': 'Offer',
-                priceCurrency: 'RWF',
-                price: ((listing.price || 0) / 100).toFixed(0),
-                priceValidUntil: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
-                  .toISOString()
-                  .split('T')[0],
-                availability:
-                  listing.status === 'ACTIVE'
-                    ? 'https://schema.org/InStock'
-                    : 'https://schema.org/OutOfStock',
-                url: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace/${listing.id}`,
-                ...(listing.kind !== 'SERVICE'
-                  ? {
-                      itemCondition:
-                        listing.condition === 'NEW'
-                          ? 'https://schema.org/NewCondition'
-                          : listing.condition === 'LIKE_NEW'
-                            ? 'https://schema.org/LikeNewCondition'
-                            : listing.condition === 'FOR_PARTS'
-                              ? 'https://schema.org/DamagedCondition'
-                              : 'https://schema.org/UsedCondition',
-                    }
-                  : {}),
-                seller: {
-                  '@type': 'Person',
-                  name: listing.seller.businessName || listing.seller.fullName,
+                  },
+                  ...(listing.ratingCount > 0 && listing.ratingAvg > 0
+                    ? {
+                        aggregateRating: {
+                          '@type': 'AggregateRating',
+                          ratingValue: listing.ratingAvg.toFixed(1),
+                          reviewCount: listing.ratingCount,
+                        },
+                      }
+                    : {}),
                 },
-              },
-              ...(listing.ratingCount > 0 && listing.ratingAvg > 0
-                ? {
-                    aggregateRating: {
-                      '@type': 'AggregateRating',
-                      ratingValue: listing.ratingAvg.toFixed(1),
-                      reviewCount: listing.ratingCount,
-                    },
-                  }
-                : {}),
-            },
-            {
-              '@context': 'https://schema.org',
-              '@type': 'BreadcrumbList',
-              itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: `${env.NEXT_PUBLIC_APP_URL}/en` },
-                { '@type': 'ListItem', position: 2, name: 'Marketplace', item: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace` },
-                ...(listing.category
-                  ? [
-                      {
-                        '@type': 'ListItem',
-                        position: 3,
-                        name: categoryName(listing.category, params.locale),
-                        item: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace?categoryId=${listing.category.id}`,
-                      },
-                      {
-                        '@type': 'ListItem',
-                        position: 4,
-                        name: listing.title,
-                        item: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace/${listing.id}`,
-                      },
-                    ]
-                  : [
-                      {
-                        '@type': 'ListItem',
-                        position: 3,
-                        name: listing.title,
-                        item: `${env.NEXT_PUBLIC_APP_URL}/en/marketplace/${listing.id}`,
-                      },
-                    ]),
-              ],
-            },
-          ]),
-        }}
-      />
+                {
+                  '@context': 'https://schema.org',
+                  '@type': 'BreadcrumbList',
+                  itemListElement: [
+                    { '@type': 'ListItem', position: 1, name: 'Home', item: buildLocaleUrl(params.locale, '') },
+                    { '@type': 'ListItem', position: 2, name: 'Marketplace', item: buildLocaleUrl(params.locale, '/marketplace') },
+                    ...(listing.category
+                      ? [
+                          {
+                            '@type': 'ListItem',
+                            position: 3,
+                            name: categoryName(listing.category, params.locale),
+                            item: buildLocaleUrl(params.locale, `/marketplace?categoryId=${listing.category.id}`),
+                          },
+                          {
+                            '@type': 'ListItem',
+                            position: 4,
+                            name: listing.title,
+                            item: listingUrl,
+                          },
+                        ]
+                      : [
+                          {
+                            '@type': 'ListItem',
+                            position: 3,
+                            name: listing.title,
+                            item: listingUrl,
+                          },
+                        ]),
+                  ],
+                },
+              ]),
+            }}
+          />
+        );
+      })()}
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* min-w-0 prevents the thumbnail strip from expanding the column beyond viewport width */}
@@ -312,10 +339,11 @@ export default async function ListingDetailPage({
               ) : (
                 <Badge variant="outline">{t(`condition.${listing.condition}`)}</Badge>
               )}
-              {/* Stock badge — only for products with explicit stock tracking */}
+              {/* Stock badge — synced with StoreProduct when connected */}
               {(() => {
-                // @ts-ignore — stockQty field added in migration; present after prisma generate
-                const stockQty = (listing as unknown as { stockQty?: number | null }).stockQty ?? null;
+                const stockQty = listing.storeProduct
+                  ? Math.max(0, listing.storeProduct.physicalStock - listing.storeProduct.reservedStock)
+                  : listing.stockQty ?? null;
                 if (listing.kind === 'SERVICE' || stockQty === null) return null;
                 if (stockQty === 0) return (
                   <Badge variant="secondary" className="bg-destructive/10 text-destructive">
@@ -428,14 +456,43 @@ export default async function ListingDetailPage({
                 ) : (
                   listing.status === 'ACTIVE' &&
                   listing.kind !== 'SERVICE' &&
-                  listing.price > 0 && (
-                    <BuyNowButton
-                      listingId={listing.id}
-                      price={listing.price}
-                      fee={(await quoteCommission(listing.price, listing.seller.createdAt)).fee}
-                      locale={params.locale}
-                    />
-                  )
+                  listing.price > 0 &&
+                  (await (async () => {
+                    const effectiveStock = listing.storeProduct
+                      ? Math.max(0, listing.storeProduct.physicalStock - listing.storeProduct.reservedStock)
+                      : listing.stockQty;
+                    if (effectiveStock !== null && effectiveStock <= 0) {
+                      return (
+                        <span className="inline-flex items-center rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm font-semibold text-destructive">
+                          {t('outOfStock')}
+                        </span>
+                      );
+                    }
+                    const effectivePrice =
+                      isDiscountActive(listing) && listing.discountPrice != null
+                        ? listing.discountPrice
+                        : listing.price;
+                    const { fee } = await quoteCommission(effectivePrice, listing.seller.createdAt);
+                    return (
+                      <BuyNowButton
+                        listingId={listing.id}
+                        price={effectivePrice}
+                        fee={fee}
+                        maxQuantity={effectiveStock}
+                        variants={
+                          listing.storeProduct?.hasVariants
+                            ? listing.storeProduct.variants.map((v) => ({
+                                id: v.id,
+                                name: v.name,
+                                sellingPrice: v.sellingPrice,
+                                availableStock: Math.max(0, v.physicalStock - v.reservedStock),
+                              }))
+                            : undefined
+                        }
+                        locale={params.locale}
+                      />
+                    );
+                  })())
                 )}
                 <MessageSellerButton
                   listingId={listing.id}

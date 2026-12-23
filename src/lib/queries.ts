@@ -20,6 +20,7 @@ const listingCardSelect = {
   longitude: true,
   ratingAvg: true,
   ratingCount: true,
+  stockQty: true,
   discountPrice: true,
   discountEndsAt: true,
   images: { orderBy: { position: 'asc' }, take: 1, select: { url: true } },
@@ -271,6 +272,25 @@ export async function getListing(id: string) {
     include: {
       images: { orderBy: { position: 'asc' } },
       category: true,
+      storeProduct: {
+        select: {
+          id: true,
+          hasVariants: true,
+          physicalStock: true,
+          reservedStock: true,
+          variants: {
+            where: { isActive: true },
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              name: true,
+              sellingPrice: true,
+              physicalStock: true,
+              reservedStock: true,
+            },
+          },
+        },
+      },
       seller: {
         select: {
           id: true,
@@ -468,6 +488,7 @@ export async function getBuyerHome(userId: string, location?: string | null) {
         id: true,
         status: true,
         amount: true,
+        itemTitle: true,
         listing: { select: { title: true, images: { take: 1, orderBy: { position: 'asc' }, select: { url: true } } } },
       },
     }),
@@ -492,8 +513,8 @@ export async function getBuyerHome(userId: string, location?: string | null) {
       id: o.id,
       status: o.status,
       amount: o.amount,
-      title: o.listing.title,
-      image: o.listing.images[0]?.url ?? null,
+      title: o.listing?.title ?? o.itemTitle ?? 'Store item',
+      image: o.listing?.images[0]?.url ?? null,
     })),
     forYou,
     trending,

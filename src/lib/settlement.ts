@@ -1,9 +1,11 @@
 import 'server-only';
 import { prisma } from './prisma';
-import { getPlatformSettings, computeCommission } from './commission';
+import { getFreshPlatformSettings, computeCommission } from './commission';
 import { startPayout, type PayoutTarget } from './payments';
 import { notify } from './notifications';
 import { emitAdmin } from './admin-realtime';
+import { fulfillReservationForOrder } from './store/inventory';
+import { syncOnlineOrderToStoreSale } from './store/sales';
 
 const rwf = (minor: number) => Math.round(minor / 100).toLocaleString();
 
@@ -29,17 +31,20 @@ export async function settleOrder(orderId: string): Promise<SettleResult> {
       id: true,
       amount: true,
       status: true,
+      itemTitle: true,
       buyerId: true,
       sellerId: true,
       seller: { select: { paymentNumber: true, payoutKind: true, createdAt: true } },
       listing: { select: { title: true } },
+      storeProduct: { select: { name: true } },
     },
   });
   if (!order) return { settled: false, reason: 'not_found' };
   if (order.status === 'COMPLETED') return { settled: false, reason: 'already_settled' };
   if (!order.seller.paymentNumber) return { settled: false, reason: 'no_payout_target' };
+  const itemLabel = order.listing?.title ?? order.itemTitle ?? order.storeProduct?.name ?? 'Zenova order';
 
-  const settings = await getPlatformSettings();
+  const settings = await getFreshPlatformSettings();
   const { fee } = computeCommission({
     amount: order.amount,
     sellerCreatedAt: order.seller.createdAt,
@@ -57,7 +62,7 @@ export async function settleOrder(orderId: string): Promise<SettleResult> {
     target: sellerTarget,
     reference: `order-${order.id}-seller`,
     routeByPhone: order.seller.payoutKind === 'PHONE' ? order.seller.paymentNumber : undefined,
-    description: `Zenova: ${order.listing.title}`,
+    description: `Zenova: ${itemLabel}`,
   });
 
   // Send the commission to the platform's destination (if any is due + set).
@@ -75,9 +80,13 @@ export async function settleOrder(orderId: string): Promise<SettleResult> {
     });
   }
 
-  await prisma.order.update({
-    where: { id: order.id },
-    data: { status: 'COMPLETED', commissionAmount: fee },
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: order.id },
+      data: { status: 'COMPLETED', commissionAmount: fee, sellerConfirmedAt: new Date() },
+    });
+    await fulfillReservationForOrder(tx, order.id, order.buyerId);
+    await syncOnlineOrderToStoreSale(tx, order.id);
   });
 
   await Promise.all([
@@ -87,15 +96,15 @@ export async function settleOrder(orderId: string): Promise<SettleResult> {
       title: 'Payment settled',
       body:
         fee > 0
-          ? `You received RWF ${rwf(net)} for "${order.listing.title}" (RWF ${rwf(fee)} platform commission).`
-          : `You received RWF ${rwf(net)} for "${order.listing.title}".`,
+          ? `You received RWF ${rwf(net)} for "${itemLabel}" (RWF ${rwf(fee)} platform commission).`
+          : `You received RWF ${rwf(net)} for "${itemLabel}".`,
       href: `/orders/${order.id}`,
     }),
     notify({
       userId: order.buyerId,
       type: 'PAYMENT',
       title: 'Order complete',
-      body: `Your payment for "${order.listing.title}" is complete.`,
+      body: `Your payment for "${itemLabel}" is complete.`,
       href: `/orders/${order.id}`,
     }),
   ]);

@@ -10,6 +10,7 @@ import { LogoMark } from '@/components/brand/logo';
 import { prisma } from '@/lib/prisma';
 
 import { getFeatureFlags } from '@/lib/feature-flags';
+import { NOINDEX_ROBOTS, buildLocaleAlternates } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,10 +39,17 @@ async function getBoard(slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string };
+  params: { locale: string; slug: string };
 }): Promise<Metadata> {
+  const flags = await getFeatureFlags();
+  if (!flags.jobsEnabled) {
+    return { title: 'Board', robots: NOINDEX_ROBOTS };
+  }
   const partner = await prisma.partner.findUnique({ where: { slug: params.slug } });
-  return { title: partner ? `${partner.name} — Jobs` : 'Board' };
+  return {
+    title: partner ? `${partner.name} — Jobs` : 'Board',
+    alternates: buildLocaleAlternates(params.locale, `/boards/${params.slug}`),
+  };
 }
 
 /**

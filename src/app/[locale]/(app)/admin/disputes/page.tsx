@@ -24,6 +24,7 @@ export default async function AdminDisputesPage({ params }: { params: { locale: 
     select: {
       id: true,
       amount: true,
+      itemTitle: true,
       updatedAt: true,
       listing: { select: { title: true } },
       buyer: { select: { fullName: true } },
@@ -50,7 +51,7 @@ export default async function AdminDisputesPage({ params }: { params: { locale: 
                 className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{d.listing.title}</p>
+                  <p className="truncate font-semibold">{d.listing?.title ?? d.itemTitle ?? 'Store item'}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {t('disputeParties', { buyer: d.buyer.fullName, seller: d.seller.fullName })} ·{' '}
                     {timeAgo(d.updatedAt, params.locale)}

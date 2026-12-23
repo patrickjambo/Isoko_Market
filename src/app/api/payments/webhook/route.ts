@@ -6,6 +6,8 @@ import { notify } from '@/lib/notifications';
 import { publish, publishTopic } from '@/lib/realtime';
 import { emitAdmin } from '@/lib/admin-realtime';
 import { settleOrder } from '@/lib/settlement';
+import { releaseReservationForOrder } from '@/lib/store/inventory';
+import { syncOnlineOrderToStoreSale } from '@/lib/store/sales';
 
 const TERMINAL_STATUSES = ['SUCCESS', 'FAILED', 'REFUNDED'];
 
@@ -82,14 +84,17 @@ export const POST = route(async (req: NextRequest) => {
   // Reconcile any order backed by this transaction (buyer↔seller atomic).
   const order = await prisma.order.findFirst({
     where: { transactionId: tx.id },
-    include: { listing: { select: { id: true, title: true } } },
+    include: {
+      listing: { select: { id: true, title: true, stockQty: true } },
+      storeProduct: { select: { name: true } },
+    },
   });
   if (!order) return jsonOk({ ok: true, status });
 
+  const itemTitle = order.listing?.title ?? order.itemTitle ?? order.storeProduct?.name ?? 'Zenova order';
+  const itemHref = order.listing ? `/marketplace/${order.listing.id}` : `/orders/${order.id}`;
+
   if (status === 'SUCCESS' && order.status === 'PAYMENT_SENT') {
-    // Option A: the platform has now collected the buyer's money. Split it —
-    // pay the seller their net, take the platform commission — and complete the
-    // order (settleOrder is idempotent + sends its own notifications).
     if (order.escrow) {
       await settleOrder(order.id);
     } else {
@@ -98,32 +103,51 @@ export const POST = route(async (req: NextRequest) => {
           userId: order.sellerId,
           type: 'PAYMENT',
           title: 'Payment received (in escrow)',
-          body: `Payment for "${order.listing.title}" confirmed. Hand over the item; the buyer then confirms receipt.`,
+          body: `Payment for "${itemTitle}" confirmed. Hand over the item; the buyer then confirms receipt.`,
           href: `/orders/${order.id}`,
         }),
         notify({
           userId: order.buyerId,
           type: 'PAYMENT',
           title: 'Payment confirmed',
-          body: `Your payment for "${order.listing.title}" is held in escrow until you confirm receipt.`,
+          body: `Your payment for "${itemTitle}" is held in escrow until you confirm receipt.`,
           href: `/orders/${order.id}`,
         }),
       ]);
     }
   } else if (status === 'FAILED' && (order.status === 'PAYMENT_SENT' || order.status === 'SELLER_CONFIRMED')) {
-    await prisma.$transaction([
-      prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } }),
-      prisma.listing.update({ where: { id: order.listing.id }, data: { status: 'ACTIVE' } }),
-    ]);
-    publishTopic(`listing:${order.listing.id}`, { type: 'entity_update', entity: 'listing', id: order.listing.id, status: 'ACTIVE', reason: 'relisted' });
+    await prisma.$transaction(async (db) => {
+      await db.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+      const released = await releaseReservationForOrder(db, order.id, null, 'Payment failed');
+      if (!released && order.listing) {
+        await db.listing.update({
+          where: { id: order.listing.id },
+          data: {
+            status: 'ACTIVE',
+            ...(order.listing.stockQty !== null && order.listing.stockQty !== undefined
+              ? { stockQty: { increment: order.quantity } }
+              : {}),
+          },
+        });
+      }
+      await syncOnlineOrderToStoreSale(db, order.id);
+    });
+    if (order.listing) {
+      publishTopic(`listing:${order.listing.id}`, {
+        type: 'entity_update',
+        entity: 'listing',
+        id: order.listing.id,
+        status: 'ACTIVE',
+        reason: 'relisted',
+      });
+    }
     publishTopic(`order:${order.id}`, { type: 'entity_update', entity: 'order', id: order.id, status: 'CANCELLED', reason: 'cancelled' });
     publish(order.sellerId, { type: 'entity_update', entity: 'order', id: order.id, status: 'CANCELLED', reason: 'cancelled' });
     await Promise.all([
-      notify({ userId: order.buyerId, type: 'SYSTEM', title: 'Payment failed', body: `Payment for "${order.listing.title}" didn't go through.`, href: `/marketplace/${order.listing.id}` }),
-      notify({ userId: order.sellerId, type: 'SYSTEM', title: 'Order cancelled', body: `A payment failed; "${order.listing.title}" is active again.`, href: `/marketplace/${order.listing.id}` }),
+      notify({ userId: order.buyerId, type: 'SYSTEM', title: 'Payment failed', body: `Payment for "${itemTitle}" didn't go through.`, href: itemHref }),
+      notify({ userId: order.sellerId, type: 'SYSTEM', title: 'Order cancelled', body: `A payment failed; "${itemTitle}" stock was released.`, href: itemHref }),
     ]);
-    // Admin ticker parity with transaction.completed (rule 6 gap).
-    await emitAdmin('transaction.failed', `Payment failed: ${order.listing.title}`);
+    await emitAdmin('transaction.failed', `Payment failed: ${itemTitle}`);
   }
 
   return jsonOk({ ok: true, status });

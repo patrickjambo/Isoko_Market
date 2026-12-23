@@ -16,8 +16,9 @@ import { useRouter } from '@/i18n/routing';
  * instant updates locally / when both ends share an instance), so it's a
  * belt-and-suspenders fallback, not a replacement.
  */
-export function usePollRefresh(intervalMs = 5000): void {
+export function usePollRefresh(intervalMs = 10000): void {
   const router = useRouter();
+  const safeInterval = Math.max(10000, intervalMs);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -27,7 +28,7 @@ export function usePollRefresh(intervalMs = 5000): void {
       if (document.visibilityState === 'visible') router.refresh();
     };
     const start = () => {
-      if (id == null) id = setInterval(tick, intervalMs);
+      if (id == null) id = setInterval(tick, safeInterval);
     };
     const stop = () => {
       if (id != null) {
@@ -35,7 +36,14 @@ export function usePollRefresh(intervalMs = 5000): void {
         id = null;
       }
     };
-    const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop());
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+        start();
+      } else {
+        stop();
+      }
+    };
 
     document.addEventListener('visibilitychange', onVisibility);
     if (document.visibilityState === 'visible') start();
@@ -44,5 +52,5 @@ export function usePollRefresh(intervalMs = 5000): void {
       stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [router, intervalMs]);
+  }, [router, safeInterval]);
 }

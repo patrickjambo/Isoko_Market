@@ -12,6 +12,7 @@ import { notifyMatchingListingAlerts } from '@/lib/listing-alert';
 import { rateLimit } from '@/lib/rate-limit';
 import { queueListingImageIndexing } from '@/lib/index-listing-images';
 import { persistInitialSellerDefaults } from '@/lib/seller-defaults';
+import { notifyPublicDiscovery } from '@/lib/indexnow';
 
 /** GET /api/listings — public, filtered search (also used by the mobile app). */
 export const GET = route(async (req: NextRequest) => {
@@ -76,6 +77,7 @@ export const POST = route(async (req: NextRequest) => {
 
   // Queue AI visual description generation in background (powers visual search)
   queueListingImageIndexing(listing.id);
+  notifyPublicDiscovery([`/marketplace/${listing.id}`, `/profile/${user.id}`]);
 
   return jsonOk({ id: listing.id }, { status: 201 });
 });

@@ -1,15 +1,15 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { adminRoute } from '@/lib/admin-route';
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/audit';
 import { emitAdmin } from '@/lib/admin-realtime';
 import { broadcastGlobal } from '@/lib/realtime';
-import { getPlatformSettings } from '@/lib/commission';
+import { getFreshPlatformSettings } from '@/lib/commission';
 
 /** GET /api/admin/settings/feature-flags — current feature flag state. */
 export const GET = adminRoute('settings.view', async () => {
-  const s = await getPlatformSettings();
+  const s = await getFreshPlatformSettings();
   return {
     data: {
       jobsEnabled: s.jobsEnabled,
@@ -32,7 +32,7 @@ const schema = z.object({
  */
 export const PATCH = adminRoute('settings.manage', async (req, _ctx, { admin }) => {
   const input = schema.parse(await req.json().catch(() => ({})));
-  const before = await getPlatformSettings();
+  const before = await getFreshPlatformSettings();
 
   const settings = await prisma.platformSettings.update({
     where: { id: before.id },
@@ -69,6 +69,7 @@ export const PATCH = adminRoute('settings.manage', async (req, _ctx, { admin }) 
   });
 
   // Revalidate Server Components across all routes and locales
+  revalidateTag('platform-settings');
   revalidatePath('/', 'layout');
 
   return {

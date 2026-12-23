@@ -35,6 +35,16 @@ const nextConfig = {
       },
     ];
   },
+  async rewrites() {
+    const key = process.env.INDEXNOW_KEY?.trim();
+    if (!key) return [];
+    return [
+      {
+        source: `/${key}.txt`,
+        destination: '/api/indexnow-key',
+      },
+    ];
+  },
   async headers() {
     // Enterprise security headers (Section 10). HSTS enforces HTTPS browser-side.
     return [
@@ -52,9 +62,22 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(self)',
+            value: 'camera=(self), microphone=(), geolocation=(self)',
           },
         ],
+      },
+      {
+        source:
+          '/:locale(en|rw|fr)/(login|register|get-started|magic-link|dashboard|dashboard/:path*|admin|admin/:path*|employer|employer/:path*|messages|messages/:path*|orders|orders/:path*|wallet|saved|alerts|referrals|verify|cv|post|notifications|welcome|support|support/:path*|profile|profile/settings|profile/applications)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/:locale(en|rw|fr)/(marketplace|jobs)/:id/(edit|applicants)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
     ];
   },

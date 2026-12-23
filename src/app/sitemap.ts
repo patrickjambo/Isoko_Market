@@ -1,40 +1,49 @@
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma';
-import { env } from '@/lib/env';
+import { getFeatureFlags } from '@/lib/feature-flags';
+import {
+  DEFAULT_CANONICAL_LOCALE,
+  SEO_LOCALES,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+} from '@/lib/seo';
 
 /**
- * Dynamic XML sitemap served at /sitemap.xml.
+ * Dynamic XML sitemap served at `/sitemap.xml`.
  *
- * Includes:
- *  - Static public pages (homepage, about, jobs, marketplace, etc.)
- *  - All ACTIVE public listing detail pages (auto-updated)
- *  - All OPEN public job detail pages (auto-updated)
- *
- * Excludes (never indexed):
- *  - Admin, dashboard, auth, messages, orders, private profile pages
- *  - REMOVED / DRAFT / SOLD listings (no SEO value)
- *  - CLOSED / FILLED jobs
- *
- * Revalidates every 12 hours so new listings appear in Google within half a day.
- * Individual listing pages also emit their own lastModified so Google only
- * re-crawls changed content.
+ * - Always uses `getCanonicalBaseUrl()` (`https://www.zenova.rw` in prod).
+ * - Excludes `/jobs` & job detail URLs whenever `jobsEnabled` is false so no
+ *   `noindex` pages are ever submitted in the sitemap.
+ * - Includes populated category URLs, `ACTIVE` listings, `OPEN` jobs (when
+ *   enabled), and verified active storefronts (both Listings & Store Products).
  */
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
-const LOCALES = ['en', 'rw', 'fr'] as const;
-
-// 12-hour revalidation — balances freshness vs. DB query cost
 export const revalidate = 43200;
 
+function alternatesFor(path: string, base: string) {
+  return {
+    languages: {
+      ...Object.fromEntries(SEO_LOCALES.map((l) => [l, buildLocaleUrl(l, path)])),
+      'x-default': path ? buildLocaleUrl(DEFAULT_CANONICAL_LOCALE, path) : base,
+    },
+  };
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const BASE = getCanonicalBaseUrl();
   const now = new Date();
 
-  // ── Static public pages ────────────────────────────────────────────────
-  // These rarely change — weekly revalidation is fine
+  let jobsEnabled = false;
+  try {
+    const flags = await getFeatureFlags();
+    jobsEnabled = flags.jobsEnabled;
+  } catch {
+    jobsEnabled = false;
+  }
+
   const staticPaths = [
-    '',              // homepage
+    '',
     '/marketplace',
-    '/jobs',
+    ...(jobsEnabled ? ['/jobs'] : []),
     '/about',
     '/how-it-works',
     '/privacy',
@@ -43,109 +52,143 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const staticEntries: MetadataRoute.Sitemap = staticPaths.flatMap((path) =>
-    LOCALES.map((locale) => ({
-      url: `${BASE}/${locale}${path}`,
+    SEO_LOCALES.map((locale) => ({
+      url: buildLocaleUrl(locale, path),
       lastModified: now,
       changeFrequency: path === '' ? ('daily' as const) : ('weekly' as const),
       priority: path === '' ? 1.0 : 0.8,
-      // hreflang alternates for multi-language awareness
-      alternates: {
-        languages: Object.fromEntries(
-          LOCALES.map((l) => [l, `${BASE}/${l}${path}`])
-        ),
-      },
+      alternates: alternatesFor(path, BASE),
     }))
   );
 
-  // ── Active public listings ─────────────────────────────────────────────
-  // Only ACTIVE listings — REMOVED/DRAFT/SOLD return 404 so never index them
+  // Active populated categories (no empty/thin category pages)
+  let categoryEntries: MetadataRoute.Sitemap = [];
+  try {
+    const categories = await prisma.category.findMany({
+      where: {
+        OR: [
+          { listings: { some: { status: 'ACTIVE' } } },
+          {
+            storeProducts: {
+              some: { isActive: true, visibility: { in: ['STORE_CATALOG', 'MARKETPLACE'] } },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+      orderBy: { nameEn: 'asc' },
+    });
+
+    categoryEntries = categories.flatMap((cat) => {
+      const catPath = `/marketplace?categoryId=${cat.id}`;
+      return SEO_LOCALES.map((locale) => ({
+        url: buildLocaleUrl(locale, catPath),
+        lastModified: now,
+        changeFrequency: 'daily' as const,
+        priority: 0.75,
+        alternates: alternatesFor(catPath, BASE),
+      }));
+    });
+  } catch (err) {
+    console.error('[sitemap] Failed to load categories:', err);
+  }
+
+  // Active public listings (NEVER REMOVED / DRAFT / SOLD)
   let listingEntries: MetadataRoute.Sitemap = [];
   try {
     const listings = await prisma.listing.findMany({
       where: { status: 'ACTIVE' },
       select: { id: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
-      // Cap at 40,000 listings per sitemap (Google max is 50,000 URLs)
-      // Add sitemap index split if you ever exceed this
       take: 40000,
     });
 
-    listingEntries = listings.flatMap((listing) =>
-      LOCALES.map((locale) => ({
-        url: `${BASE}/${locale}/marketplace/${listing.id}`,
+    listingEntries = listings.flatMap((listing) => {
+      const p = `/marketplace/${listing.id}`;
+      return SEO_LOCALES.map((locale) => ({
+        url: buildLocaleUrl(locale, p),
         lastModified: listing.updatedAt,
         changeFrequency: 'weekly' as const,
         priority: 0.7,
-        alternates: {
-          languages: Object.fromEntries(
-            LOCALES.map((l) => [l, `${BASE}/${l}/marketplace/${listing.id}`])
-          ),
-        },
-      }))
-    );
+        alternates: alternatesFor(p, BASE),
+      }));
+    });
   } catch (err) {
-    // Never crash the sitemap — return static entries only if DB is unreachable
     console.error('[sitemap] Failed to load listings:', err);
   }
 
-  // ── Open public jobs ───────────────────────────────────────────────────
-  // Only OPEN jobs — CLOSED/FILLED return 404 so never index them
+  // Open public jobs — strictly omitted when jobsEnabled is false
   let jobEntries: MetadataRoute.Sitemap = [];
-  try {
-    const jobs = await prisma.job.findMany({
-      where: { status: 'OPEN' },
-      select: { id: true, updatedAt: true },
-      orderBy: { updatedAt: 'desc' },
-      take: 10000,
-    });
+  if (jobsEnabled) {
+    try {
+      const jobs = await prisma.job.findMany({
+        where: { status: 'OPEN' },
+        select: { id: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 10000,
+      });
 
-    jobEntries = jobs.flatMap((job) =>
-      LOCALES.map((locale) => ({
-        url: `${BASE}/${locale}/jobs/${job.id}`,
-        lastModified: job.updatedAt,
-        changeFrequency: 'weekly' as const,
-        priority: 0.7,
-        alternates: {
-          languages: Object.fromEntries(
-            LOCALES.map((l) => [l, `${BASE}/${l}/jobs/${job.id}`])
-          ),
-        },
-      }))
-    );
-  } catch (err) {
-    console.error('[sitemap] Failed to load jobs:', err);
+      jobEntries = jobs.flatMap((job) => {
+        const p = `/jobs/${job.id}`;
+        return SEO_LOCALES.map((locale) => ({
+          url: buildLocaleUrl(locale, p),
+          lastModified: job.updatedAt,
+          changeFrequency: 'weekly' as const,
+          priority: 0.7,
+          alternates: alternatesFor(p, BASE),
+        }));
+      });
+    } catch (err) {
+      console.error('[sitemap] Failed to load jobs:', err);
+    }
   }
 
-  // ── Verified & active seller profiles ──────────────────────────────────
-  // Public storefronts for verified sellers who have active listings
+  // Verified active storefronts (Marketplace listings OR public Store catalog)
   let profileEntries: MetadataRoute.Sitemap = [];
   try {
     const sellers = await prisma.user.findMany({
       where: {
+        accountStatus: 'ACTIVE',
         isVerified: true,
-        listings: { some: { status: 'ACTIVE' } },
+        OR: [
+          { listings: { some: { status: 'ACTIVE' } } },
+          {
+            store: {
+              isActive: true,
+              products: {
+                some: {
+                  isActive: true,
+                  visibility: { in: ['STORE_CATALOG', 'MARKETPLACE'] },
+                },
+              },
+            },
+          },
+        ],
       },
       select: { id: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
       take: 5000,
     });
 
-    profileEntries = sellers.flatMap((seller) =>
-      LOCALES.map((locale) => ({
-        url: `${BASE}/${locale}/profile/${seller.id}`,
+    profileEntries = sellers.flatMap((seller) => {
+      const p = `/profile/${seller.id}`;
+      return SEO_LOCALES.map((locale) => ({
+        url: buildLocaleUrl(locale, p),
         lastModified: seller.updatedAt,
         changeFrequency: 'weekly' as const,
-        priority: 0.6,
-        alternates: {
-          languages: Object.fromEntries(
-            LOCALES.map((l) => [l, `${BASE}/${l}/profile/${seller.id}`])
-          ),
-        },
-      }))
-    );
+        priority: 0.65,
+        alternates: alternatesFor(p, BASE),
+      }));
+    });
   } catch (err) {
     console.error('[sitemap] Failed to load seller profiles:', err);
   }
 
-  return [...staticEntries, ...listingEntries, ...jobEntries, ...profileEntries];
+  return [
+    ...staticEntries,
+    ...categoryEntries,
+    ...listingEntries,
+    ...jobEntries,
+    ...profileEntries,
+  ];
 }

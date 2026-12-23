@@ -17,6 +17,7 @@ export type ListingCardData = {
   status: string;
   isFeatured: boolean;
   kind?: string;
+  stockQty?: number | null;
   distanceKm?: number;
   ratingAvg?: number;
   ratingCount?: number;
@@ -97,6 +98,11 @@ export function ListingCard({
               <Badge variant="accent">{t('featured')}</Badge>
             )}
             {listing.status === 'SOLD' && <Badge variant="secondary">{t('sold')}</Badge>}
+            {listing.status === 'ACTIVE' && listing.kind !== 'SERVICE' && listing.stockQty === 0 && (
+              <Badge variant="secondary" className="bg-destructive/10 text-destructive">
+                {t('outOfStock')}
+              </Badge>
+            )}
           </div>
           <h3 className="line-clamp-1 font-medium text-foreground">{listing.title}</h3>
           {listing.ratingCount ? (
@@ -158,6 +164,11 @@ export function ListingCard({
         {listing.status === 'SOLD' && (
           <Badge variant="secondary" className="absolute left-2 top-2">
             {t('sold')}
+          </Badge>
+        )}
+        {listing.status === 'ACTIVE' && listing.kind !== 'SERVICE' && listing.stockQty === 0 && (
+          <Badge variant="secondary" className="absolute left-2 top-2 bg-destructive/90 text-destructive-foreground">
+            {t('outOfStock')}
           </Badge>
         )}
         {listing.kind === 'SERVICE' && listing.status === 'ACTIVE' && !listing.isFeatured && !activeDiscount && (

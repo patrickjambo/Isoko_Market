@@ -3,34 +3,36 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ShieldCheck } from 'lucide-react';
 import { Prose } from '@/components/shared/prose';
 import { getFeatureFlags } from '@/lib/feature-flags';
-import { env } from '@/lib/env';
-
-const BASE = env.NEXT_PUBLIC_APP_URL;
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const title = 'Is Zenova Safe? — Trust & Safety | Zenova Rwanda';
+  const BASE = getCanonicalBaseUrl();
+  const title = 'Is Zenova Safe? — Trust & Safety';
   const description =
     'Yes — Zenova Rwanda uses National ID verification, buyer & seller ratings, and in-app messaging to keep you safe. Learn how we protect every transaction.';
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en/safety`,
-      languages: { en: `${BASE}/en/safety`, rw: `${BASE}/rw/safety`, fr: `${BASE}/fr/safety` },
-    },
+    alternates: buildLocaleAlternates(params.locale, '/safety'),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/safety`,
+      url: buildLocaleUrl(params.locale, '/safety'),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'Zenova Rwanda Safety' }],
       type: 'website',
+      locale: params.locale,
     },
-    twitter: { card: 'summary', title, description },
+    twitter: { card: 'summary', title: socialTitle(title), description },
   };
 }
 

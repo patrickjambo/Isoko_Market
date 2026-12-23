@@ -2,31 +2,32 @@ import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { Prose } from '@/components/shared/prose';
 import { getFeatureFlags } from '@/lib/feature-flags';
-import { env } from '@/lib/env';
+import {
+  buildLocaleAlternates,
+  buildLocaleUrl,
+  getCanonicalBaseUrl,
+  socialTitle,
+} from '@/lib/seo';
 
 export async function generateMetadata({
   params,
 }: {
   params: { locale: string };
 }): Promise<Metadata> {
-  const BASE = env.NEXT_PUBLIC_APP_URL;
-  const LOCALES = ['en', 'rw', 'fr'] as const;
+  const BASE = getCanonicalBaseUrl();
 
   const title = 'About Zenova — Rwanda\'s Online Marketplace, Services & Jobs Platform';
   const description =
-    'Discover Zenova (zenova.rw), Rwanda\'s trusted digital platform connecting buyers, sellers, service providers, and job seekers across Kigali and all 30 districts.';
+    'Discover Zenova (www.zenova.rw), Rwanda\'s trusted digital platform connecting buyers, sellers, service providers, and job seekers across Kigali and all 30 districts.';
 
   return {
     title,
     description,
-    alternates: {
-      canonical: `${BASE}/en/about`,
-      languages: Object.fromEntries(LOCALES.map((l) => [l, `${BASE}/${l}/about`])),
-    },
+    alternates: buildLocaleAlternates(params.locale, '/about'),
     openGraph: {
-      title,
+      title: socialTitle(title),
       description,
-      url: `${BASE}/${params.locale}/about`,
+      url: buildLocaleUrl(params.locale, '/about'),
       siteName: 'Zenova Rwanda | Buy & Sell',
       images: [{ url: `${BASE}/og-default.png`, width: 1200, height: 630, alt: 'About Zenova Rwanda' }],
       type: 'website',
@@ -34,7 +35,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: socialTitle(title),
       description,
       images: [`${BASE}/og-default.png`],
     },
@@ -82,13 +83,13 @@ export default async function AboutPage({ params }: { params: { locale: string }
               name: 'About Zenova Rwanda',
               description:
                 'Official information about Zenova, Rwanda\'s trusted online marketplace and employment platform.',
-              url: `${env.NEXT_PUBLIC_APP_URL}/${params.locale}/about`,
+              url: buildLocaleUrl(params.locale, '/about'),
               mainEntity: {
                 '@type': 'Organization',
                 name: 'Zenova',
                 alternateName: ['Zenova Rwanda', 'Isoko Zenova'],
-                url: env.NEXT_PUBLIC_APP_URL,
-                logo: `${env.NEXT_PUBLIC_APP_URL}/icon-512.png`,
+                url: getCanonicalBaseUrl(),
+                logo: `${getCanonicalBaseUrl()}/icon-512.png`,
                 description:
                   'Zenova is a Rwandan technology platform and digital marketplace connecting buyers, sellers, service providers, and job seekers across Rwanda.',
                 areaServed: {

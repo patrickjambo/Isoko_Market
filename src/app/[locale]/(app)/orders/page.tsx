@@ -48,8 +48,14 @@ export default async function OrdersPage({ params }: { params: { locale: string 
                 className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-secondary/40"
               >
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                  {o.listing.images[0] ? (
-                    <Image src={o.listing.images[0].url} alt="" fill sizes="56px" className="object-cover" />
+                  {(o.listing?.images[0]?.url ?? o.storeProduct?.photoUrls[0]) ? (
+                    <Image
+                      src={(o.listing?.images[0]?.url ?? o.storeProduct?.photoUrls[0])!}
+                      alt=""
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                    />
                   ) : (
                     <div className="flex h-full items-center justify-center text-muted-foreground">
                       <ImageOff className="h-5 w-5" />
@@ -58,7 +64,11 @@ export default async function OrdersPage({ params }: { params: { locale: string 
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">{o.listing.title}</span>
+                    <span className="truncate font-medium">
+                      {o.itemTitle}
+                      {o.variantName ? ` (${o.variantName})` : ''}
+                      {o.quantity > 1 ? ` × ${o.quantity}` : ''}
+                    </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
                       {o.role === 'buyer' ? <ShoppingBag className="h-3 w-3" /> : <Store className="h-3 w-3" />}
                       {o.role === 'buyer' ? t('buying') : t('selling')}

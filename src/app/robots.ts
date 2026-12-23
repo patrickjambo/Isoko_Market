@@ -1,103 +1,104 @@
 import type { MetadataRoute } from 'next';
-import { env } from '@/lib/env';
+import { getCanonicalBaseUrl } from '@/lib/seo';
+
+const PUBLIC_ALLOW = [
+  '/',
+  '/en/',
+  '/rw/',
+  '/fr/',
+  '/en/marketplace',
+  '/rw/marketplace',
+  '/fr/marketplace',
+  '/en/marketplace/*',
+  '/rw/marketplace/*',
+  '/fr/marketplace/*',
+  '/en/jobs',
+  '/rw/jobs',
+  '/fr/jobs',
+  '/en/jobs/*',
+  '/rw/jobs/*',
+  '/fr/jobs/*',
+  '/en/profile/*',
+  '/rw/profile/*',
+  '/fr/profile/*',
+  '/en/about',
+  '/rw/about',
+  '/fr/about',
+  '/en/how-it-works',
+  '/rw/how-it-works',
+  '/fr/how-it-works',
+  '/en/privacy',
+  '/rw/privacy',
+  '/fr/privacy',
+  '/en/terms',
+  '/rw/terms',
+  '/fr/terms',
+  '/en/safety',
+  '/rw/safety',
+  '/fr/safety',
+  '/en/delete-account',
+  '/rw/delete-account',
+  '/fr/delete-account',
+  '/llms.txt',
+  '/uploads/public/',
+  '/_next/image',
+  '/_next/static/',
+];
+
+const PRIVATE_DISALLOW = [
+  '/*/login',
+  '/*/register',
+  '/*/get-started',
+  '/*/magic-link',
+  '/*/welcome',
+  '/*/dashboard',
+  '/*/dashboard/*',
+  '/*/profile',
+  '/*/profile/settings',
+  '/*/profile/applications',
+  '/*/messages',
+  '/*/messages/*',
+  '/*/notifications',
+  '/*/orders',
+  '/*/orders/*',
+  '/*/wallet',
+  '/*/saved',
+  '/*/alerts',
+  '/*/referrals',
+  '/*/verify',
+  '/*/cv',
+  '/*/post',
+  '/*/support',
+  '/*/support/*',
+  '/*/employer',
+  '/*/employer/*',
+  '/*/jobs/*/edit',
+  '/*/jobs/*/applicants',
+  '/*/marketplace/*/edit',
+  '/*/admin',
+  '/*/admin/*',
+  '/api/',
+  '/uploads/private/',
+];
 
 /**
- * Tells search engine crawlers which pages to index and which to skip.
- * - Public marketplace, jobs, profiles → allow (the whole point of SEO)
- * - Admin, dashboard, auth, private API → disallow (security + crawl budget)
- * - Private uploads (ID docs, CVs) → always block
- *
- * robots.txt is NOT a security mechanism — real security is on the API/DB side.
- * This file purely guides crawler behaviour and crawl budget allocation.
+ * Crawler guidance (`robots.txt`):
+ * - `bingbot` inherits `*` so it receives full public Allow + full private Disallow.
+ * - Search crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`)
+ *   and general AI crawlers are separated cleanly with identical private-route exclusions.
  */
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = env.NEXT_PUBLIC_APP_URL;
+  const baseUrl = getCanonicalBaseUrl();
 
   return {
     rules: [
       {
-        // Allow all search engines (Google, Bing, Yandex, DuckDuckGo, etc.) to crawl public content
         userAgent: '*',
-        allow: [
-          '/',
-          '/en/',
-          '/rw/',
-          '/fr/',
-          '/en/marketplace',
-          '/rw/marketplace',
-          '/fr/marketplace',
-          '/en/marketplace/*',
-          '/rw/marketplace/*',
-          '/fr/marketplace/*',
-          '/en/jobs',
-          '/rw/jobs',
-          '/fr/jobs',
-          '/en/jobs/*',
-          '/rw/jobs/*',
-          '/fr/jobs/*',
-          '/en/profile/*',
-          '/rw/profile/*',
-          '/fr/profile/*',
-          '/en/about',
-          '/rw/about',
-          '/fr/about',
-          '/en/how-it-works',
-          '/rw/how-it-works',
-          '/fr/how-it-works',
-          '/en/privacy',
-          '/rw/privacy',
-          '/fr/privacy',
-          '/en/terms',
-          '/rw/terms',
-          '/fr/terms',
-          '/en/safety',
-          '/rw/safety',
-          '/fr/safety',
-          '/uploads/public/',
-          '/_next/image',
-          '/_next/static/',
-        ],
-        disallow: [
-          // Auth flows — no SEO value, never index
-          '/*/login',
-          '/*/register',
-          '/*/get-started',
-          '/*/magic-link',
-          // Private user areas
-          '/*/dashboard',
-          '/*/dashboard/*',
-          '/*/profile/settings',
-          '/*/profile/applications',
-          '/*/messages',
-          '/*/messages/*',
-          '/*/notifications',
-          '/*/orders',
-          '/*/orders/*',
-          '/*/wallet',
-          '/*/saved',
-          '/*/alerts',
-          '/*/referrals',
-          '/*/verify',
-          '/*/cv',
-          '/*/post',
-          // Employer-only pages
-          '/*/employer',
-          '/*/employer/*',
-          // Job edit / applicant management (private)
-          '/*/jobs/*/edit',
-          '/*/jobs/*/applicants',
-          // Admin area — entirely private
-          '/*/admin',
-          '/*/admin/*',
-          // API routes — never index
-          '/api/',
-          // Private file uploads (ID documents, CVs, private images)
-          '/uploads/private/',
-        ],
+        allow: PUBLIC_ALLOW,
+        disallow: PRIVATE_DISALLOW,
       },
       {
-        // Google Image Search crawler — specifically allow public product & service images
-        userAgent: ['Googlebot-Image', 'bingbot'],
+        userAgent: 'Googlebot-Image',
         allow: [
           '/uploads/public/',
           '/_next/image',
@@ -110,72 +111,28 @@ export default function robots(): MetadataRoute.Robots {
           '/*.avif',
           '/*.svg',
         ],
-        disallow: [
-          '/uploads/private/',
-          '/*/dashboard/*',
-          '/*/admin/*',
-          '/api/',
-        ],
+        disallow: PRIVATE_DISALLOW,
       },
       {
-        // AI and Generative Engine crawlers (OpenAI, Perplexity, Anthropic, Google Gemini, Cohere, Applebot)
-        // Allowed to index public brand and marketplace content for Generative Engine Optimization (GEO)
+        // AI search & live retrieval bots (ChatGPT Search, Perplexity, Claude Search)
+        userAgent: ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot'],
+        allow: PUBLIC_ALLOW,
+        disallow: PRIVATE_DISALLOW,
+      },
+      {
+        // AI model & ecosystem crawlers (Google Gemini/Vertex, OpenAI, Anthropic, Apple)
         userAgent: [
           'GPTBot',
-          'CCBot',
+          'Google-Extended',
+          'ClaudeBot',
           'anthropic-ai',
           'Claude-Web',
-          'PerplexityBot',
-          'Google-Extended',
+          'CCBot',
           'cohere-ai',
           'Applebot',
         ],
-        allow: [
-          '/',
-          '/en/',
-          '/rw/',
-          '/fr/',
-          '/en/marketplace',
-          '/rw/marketplace',
-          '/fr/marketplace',
-          '/en/marketplace/*',
-          '/rw/marketplace/*',
-          '/fr/marketplace/*',
-          '/en/jobs',
-          '/rw/jobs',
-          '/fr/jobs',
-          '/en/jobs/*',
-          '/rw/jobs/*',
-          '/fr/jobs/*',
-          '/en/profile/*',
-          '/rw/profile/*',
-          '/fr/profile/*',
-          '/en/about',
-          '/rw/about',
-          '/fr/about',
-          '/en/how-it-works',
-          '/rw/how-it-works',
-          '/fr/how-it-works',
-          '/en/safety',
-          '/rw/safety',
-          '/fr/safety',
-          '/uploads/public/',
-        ],
-        disallow: [
-          '/*/dashboard',
-          '/*/dashboard/*',
-          '/*/admin',
-          '/*/admin/*',
-          '/*/messages',
-          '/*/messages/*',
-          '/*/profile/settings',
-          '/*/profile/applications',
-          '/*/orders',
-          '/*/orders/*',
-          '/*/wallet',
-          '/api/',
-          '/uploads/private/',
-        ],
+        allow: PUBLIC_ALLOW,
+        disallow: PRIVATE_DISALLOW,
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

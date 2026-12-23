@@ -1,29 +1,45 @@
 import 'server-only';
 import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import type { PlatformSettings } from '@prisma/client';
 import { prisma } from './prisma';
 
 const SINGLETON_ID = 'singleton';
 
 /**
- * The platform settings row (commission config). Created on first read so the
- * admin dashboard always has something to edit. Wrapped in React's `cache()` so
- * that multiple Server Components that call this within a single request (e.g.
- * the root locale layout, the app-shell layout, and the home page all fetch
- * feature flags, which all call here) share a single DB round-trip instead of
- * hitting the database three times for the same data.
- *
- * Admin changes still take effect immediately on the NEXT request — the cache is
- * per-request only, not global. For transaction-time commission reads the fresh
- * data is always available via `quoteCommission()` which goes through this same
- * per-request cache (one read per request is sufficient).
+ * Direct uncached read of PlatformSettings (uses fast `findUnique` first,
+ * creating the singleton only once if missing). Used by admin mutation routes
+ * and payment settlements.
  */
-export const getPlatformSettings = cache(async (): Promise<PlatformSettings> => {
+export async function getFreshPlatformSettings(): Promise<PlatformSettings> {
+  const row = await prisma.platformSettings.findUnique({ where: { id: SINGLETON_ID } });
+  if (row) return row;
   return prisma.platformSettings.upsert({
     where: { id: SINGLETON_ID },
     create: { id: SINGLETON_ID },
     update: {},
   });
+}
+
+const getCachedPlatformSettingsRaw = unstable_cache(
+  async () => getFreshPlatformSettings(),
+  ['platform-settings'],
+  { revalidate: 60, tags: ['platform-settings'] }
+);
+
+/**
+ * Cross-request cached PlatformSettings (60s TTL, invalidated immediately via
+ * `revalidateTag('platform-settings')` when an admin saves settings) + per-request
+ * React `cache()`. Rehydrates Date fields serialized by Next.js data cache.
+ */
+export const getPlatformSettings = cache(async (): Promise<PlatformSettings> => {
+  const raw = await getCachedPlatformSettingsRaw();
+  return {
+    ...raw,
+    chargingStartsAt: raw.chargingStartsAt ? new Date(raw.chargingStartsAt) : null,
+    createdAt: new Date(raw.createdAt),
+    updatedAt: new Date(raw.updatedAt),
+  };
 });
 
 export type CommissionReason = 'DISABLED' | 'BEFORE_LAUNCH' | 'FREE_PERIOD' | 'CHARGED';

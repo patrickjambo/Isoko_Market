@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/routing';
 import { getCurrentUser } from '@/lib/auth';
 import { getUnreadMessageCount } from '@/lib/queries';
 import { prisma } from '@/lib/prisma';
 import { SellerShell } from '@/components/seller/seller-shell';
+import { NOINDEX_ROBOTS } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  robots: NOINDEX_ROBOTS,
+};
 
 export const dynamic = 'force-dynamic';
 

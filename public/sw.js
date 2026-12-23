@@ -18,7 +18,7 @@
  *
  * Bump VERSION on each deploy that changes precached assets to drop old caches.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const STATIC_CACHE = `zenova-static-${VERSION}`;
 const PRECACHE = [
   '/offline.html',
@@ -144,7 +144,24 @@ self.addEventListener('push', (event) => {
     ],
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      // Update PWA / Android / Desktop launcher icon badge if supported
+      typeof self.navigator?.setAppBadge === 'function' && typeof payload.unreadCount === 'number'
+        ? self.navigator.setAppBadge(payload.unreadCount).catch(() => {})
+        : Promise.resolve(),
+      // Immediately notify any open tabs/windows on this device so bell & dashboards refresh live
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            client.postMessage({ type: 'ZENOVA_PUSH_RECEIVED', payload });
+          }
+        })
+        .catch(() => {}),
+    ])
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -154,7 +171,8 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
-  const targetUrl = event.notification.data?.url || '/';
+  const rawUrl = event.notification.data?.url || '/';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients

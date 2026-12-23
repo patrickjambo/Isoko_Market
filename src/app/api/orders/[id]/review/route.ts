@@ -42,7 +42,9 @@ export const POST = userRoute(async (req, ctx: { params: { id: string } }, { use
     }),
     prisma.order.update({ where: { id: order.id }, data: { reviewed: true } }),
   ]);
-  await recomputeListingRating(order.listingId);
+  if (order.listingId) {
+    await recomputeListingRating(order.listingId);
+  }
 
   await notify({
     userId: order.sellerId,

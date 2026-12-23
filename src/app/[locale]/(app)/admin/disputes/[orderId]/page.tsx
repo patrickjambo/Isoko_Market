@@ -32,15 +32,18 @@ export default async function AdminDisputePage({
       id: true,
       status: true,
       amount: true,
+      itemTitle: true,
       createdAt: true,
       buyerPaymentProofUrl: true,
       disputeReportId: true,
       listing: { select: { id: true, title: true } },
+      storeProduct: { select: { name: true } },
       buyer: { select: { id: true, fullName: true } },
       seller: { select: { id: true, fullName: true } },
     },
   });
   if (!order) notFound();
+  const disputeItemTitle = order.listing?.title ?? order.itemTitle ?? order.storeProduct?.name ?? 'Store item';
 
   const report = order.disputeReportId
     ? await prisma.report.findUnique({
@@ -66,9 +69,13 @@ export default async function AdminDisputePage({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-primary" />
-            <Link href={`/marketplace/${order.listing.id}`} className="text-xl font-bold hover:underline">
-              {order.listing.title}
-            </Link>
+            {order.listing ? (
+              <Link href={`/marketplace/${order.listing.id}`} className="text-xl font-bold hover:underline">
+                {disputeItemTitle}
+              </Link>
+            ) : (
+              <span className="text-xl font-bold">{disputeItemTitle}</span>
+            )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {formatRWF(order.amount)} · {timeAgo(order.createdAt, params.locale)}

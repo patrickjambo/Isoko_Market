@@ -37,6 +37,7 @@ export type PushPayload = {
   tag?: string;
   url?: string;
   type?: NotificationType | 'TEST';
+  unreadCount?: number;
   data?: Record<string, unknown>;
 };
 
@@ -91,6 +92,7 @@ export async function sendPushNotification(params: {
   tag?: string;
   image?: string;
   type?: NotificationType | 'TEST';
+  unreadCount?: number;
 }): Promise<{ sent: number; failed: number; pruned: number }> {
   // 1. Check user notification preferences
   const prefs = await prisma.notificationPreference.findUnique({
@@ -101,7 +103,7 @@ export async function sendPushNotification(params: {
     return { sent: 0, failed: 0, pruned: 0 };
   }
 
-  // 2. Query all active push subscriptions for this user
+  // 2. Query all active push subscriptions for this user (smartphones, tablets, laptops)
   const subscriptions = await prisma.pushSubscription.findMany({
     where: { userId: params.userId },
   });
@@ -120,6 +122,7 @@ export async function sendPushNotification(params: {
     tag: params.tag || `notif-${Date.now()}`,
     url: params.url || '/',
     type: params.type,
+    ...(typeof params.unreadCount === 'number' ? { unreadCount: params.unreadCount } : {}),
     data: {
       url: params.url || '/',
       type: params.type,

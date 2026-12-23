@@ -12,6 +12,7 @@ import { notifyMatchingSavedSearches } from '@/lib/saved-search';
 import { emitAdmin } from '@/lib/admin-realtime';
 import { getFeatureFlags } from '@/lib/feature-flags';
 import { ApiError } from '@/lib/api';
+import { notifyPublicDiscovery } from '@/lib/indexnow';
 
 /** GET /api/jobs — public filtered search. */
 export const GET = route(async (req: NextRequest) => {
@@ -76,6 +77,7 @@ export const POST = route(async (req: NextRequest) => {
 
   // Admin activity ticker parity with listing.created (rule 6 gap).
   await emitAdmin('job.created', `New ${job.type === 'GIG' ? 'gig' : 'job'}: ${job.title}`);
+  notifyPublicDiscovery([`/jobs/${job.id}`]);
 
   return jsonOk({ id: job.id }, { status: 201 });
 });

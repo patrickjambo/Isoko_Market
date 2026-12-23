@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -6,6 +7,11 @@ import { effectivePermissions } from '@/lib/permissions';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { AdminLive } from '@/components/admin/admin-live';
 import { AdminPermissionsProvider } from '@/components/admin/admin-context';
+import { NOINDEX_ROBOTS } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  robots: NOINDEX_ROBOTS,
+};
 
 export const dynamic = 'force-dynamic';
 

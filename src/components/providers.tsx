@@ -33,10 +33,11 @@ export function Providers({
   initialSubscriptionSettings?: SubscriptionSettings;
   children: React.ReactNode;
 }) {
+  const realtimeEnabled = Boolean(user);
   return (
     <SessionContext.Provider value={user}>
-      <FeatureFlagsProvider initialFlags={initialFlags}>
-        <SubscriptionProvider initialSettings={initialSubscriptionSettings}>
+      <FeatureFlagsProvider initialFlags={initialFlags} realtimeEnabled={realtimeEnabled}>
+        <SubscriptionProvider initialSettings={initialSubscriptionSettings} realtimeEnabled={realtimeEnabled}>
           <ToastProvider>
             {children}
             <PushPromptModal />

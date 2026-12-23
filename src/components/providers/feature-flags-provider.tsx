@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from '@/i18n/routing';
 import type { FeatureFlags } from '@/lib/feature-flags';
 import type { RealtimeEvent } from '@/lib/realtime';
+import { subscribeRealtime } from '@/lib/realtime-client';
 
 const DEFAULT_FLAGS: FeatureFlags = {
   jobsEnabled: false,
@@ -44,9 +45,11 @@ export function broadcastFeatureFlagChange(flags: FeatureFlags): void {
 
 export function FeatureFlagsProvider({
   initialFlags,
+  realtimeEnabled = false,
   children,
 }: {
   initialFlags?: FeatureFlags;
+  realtimeEnabled?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -118,60 +121,28 @@ export function FeatureFlagsProvider({
     return () => window.removeEventListener(WINDOW_EVENT_NAME, handleCustomEvent);
   }, [applyFlags]);
 
-  // 3. SSE stream listener (/api/realtime) — delivers real-time updates to all connected clients.
-  //    Deferred until after the page `load` event so the SSE connection doesn't compete
-  //    with critical resources during startup. On a cold start this saves one extra HTTP
-  //    connection during the period when the browser is already busy fetching JS/CSS.
+  // 3. Shared SSE stream listener (/api/realtime) — only connected for authenticated users
+  //    so anonymous visitors never hold open serverless SSE connections.
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !realtimeEnabled) return;
+    return subscribeRealtime((parsed: RealtimeEvent) => {
+      if (parsed.type === 'feature_flags_updated' && parsed.flags) {
+        applyFlags(parsed.flags);
+      }
+    });
+  }, [applyFlags, realtimeEnabled]);
+
+  // 4. Tab visibility / focus sync fallback (throttled to avoid request bursts)
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    let source: EventSource | null = null;
-    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
-
-    const connect = () => {
-      source = new EventSource('/api/realtime');
-
-      source.onmessage = (e) => {
-        if (!e.data) return;
-        try {
-          const parsed = JSON.parse(e.data) as RealtimeEvent;
-          if (parsed.type === 'feature_flags_updated' && parsed.flags) {
-            applyFlags(parsed.flags);
-          }
-        } catch {
-          /* ignore ping comments or non-JSON payloads */
-        }
-      };
-
-      source.onerror = () => {
-        // EventSource auto-retries, but if it closes completely, reconnect after 5s
-        if (source?.readyState === EventSource.CLOSED) {
-          reconnectTimeout = setTimeout(connect, 5000);
-        }
-      };
-    };
-
-    // Defer until the page is fully loaded so the SSE connection doesn't
-    // compete with critical resources at cold start.
-    if (document.readyState === 'complete') {
-      connect();
-    } else {
-      window.addEventListener('load', connect, { once: true });
-    }
-
-    return () => {
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      source?.close();
-    };
-  }, [applyFlags]);
-
-  // 4. Tab visibility / focus sync fallback
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
+    let lastSyncAt = Date.now();
 
     const syncOnFocus = async () => {
       if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSyncAt < 30_000) return;
+      lastSyncAt = Date.now();
       try {
-        const res = await fetch('/api/feature-flags', { cache: 'no-store' });
+        const res = await fetch('/api/feature-flags');
         if (res.ok) {
           const json = await res.json();
           if (json?.data) {
