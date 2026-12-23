@@ -16,6 +16,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -113,8 +114,18 @@ export function StorePosManager({ categories }: { categories: StoreCategoryOptio
   const t = useTranslations('storeMgmt');
   const locale = useLocale();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
-  const [tab, setTab] = useState<'pos' | 'history'>('pos');
+  const [tab, setTab] = useState<'pos' | 'history'>(
+    searchParams.get('tab') === 'history' ? 'history' : 'pos'
+  );
+
+  useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (requested === 'history' || requested === 'pos') {
+      setTab(requested);
+    }
+  }, [searchParams]);
   const [products, setProducts] = useState<ManagedStoreProduct[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -776,17 +787,19 @@ export function StorePosManager({ categories }: { categories: StoreCategoryOptio
               </div>
 
               {paymentMode === 'full' && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Select
-                    value={singleMethod}
-                    onChange={(e) => setSingleMethod(e.target.value as PaymentLine['method'])}
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="MTN_MOMO">MTN MoMo</option>
-                    <option value="AIRTEL_MONEY">Airtel Money</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="CARD">Card</option>
-                  </Select>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <Select
+                      value={singleMethod}
+                      onChange={(e) => setSingleMethod(e.target.value as PaymentLine['method'])}
+                    >
+                      <option value="CASH">Cash</option>
+                      <option value="MTN_MOMO">MTN MoMo</option>
+                      <option value="AIRTEL_MONEY">Airtel Money</option>
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="CARD">Card</option>
+                    </Select>
+                  </div>
                   <Input
                     placeholder={t('refOptional')}
                     value={singleRef}
@@ -798,47 +811,51 @@ export function StorePosManager({ categories }: { categories: StoreCategoryOptio
               {paymentMode === 'split' && (
                 <div className="space-y-2">
                   {splitLines.map((line, i) => (
-                    <div key={line.id} className="grid grid-cols-12 gap-1.5">
-                      <Select
-                        className="col-span-5"
-                        value={line.method}
-                        onChange={(e) =>
-                          setSplitLines((p) =>
-                            p.map((x, idx) =>
-                              idx === i
-                                ? { ...x, method: e.target.value as PaymentLine['method'] }
-                                : x
+                    <div key={line.id} className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-secondary/20 p-2 sm:grid-cols-12 sm:border-0 sm:bg-transparent sm:p-0">
+                      <div className="min-w-0 sm:col-span-5">
+                        <Select
+                          value={line.method}
+                          onChange={(e) =>
+                            setSplitLines((p) =>
+                              p.map((x, idx) =>
+                                idx === i
+                                  ? { ...x, method: e.target.value as PaymentLine['method'] }
+                                  : x
+                              )
                             )
-                          )
-                        }
-                      >
-                        <option value="CASH">Cash</option>
-                        <option value="MTN_MOMO">MTN MoMo</option>
-                        <option value="AIRTEL_MONEY">Airtel Money</option>
-                        <option value="BANK_TRANSFER">Bank</option>
-                        <option value="CARD">Card</option>
-                      </Select>
-                      <Input
-                        className="col-span-6"
-                        type="number"
-                        min={0}
-                        placeholder="RWF"
-                        value={line.amountFrancs}
-                        onChange={(e) =>
-                          setSplitLines((p) =>
-                            p.map((x, idx) => (idx === i ? { ...x, amountFrancs: e.target.value } : x))
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSplitLines((p) => (p.length > 1 ? p.filter((_, idx) => idx !== i) : p))
-                        }
-                        className="col-span-1 flex items-center justify-center text-destructive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                          }
+                        >
+                          <option value="CASH">Cash</option>
+                          <option value="MTN_MOMO">MTN MoMo</option>
+                          <option value="AIRTEL_MONEY">Airtel Money</option>
+                          <option value="BANK_TRANSFER">Bank</option>
+                          <option value="CARD">Card</option>
+                        </Select>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-1.5 sm:col-span-7">
+                        <Input
+                          className="min-w-0 flex-1"
+                          type="number"
+                          min={0}
+                          placeholder="RWF"
+                          value={line.amountFrancs}
+                          onChange={(e) =>
+                            setSplitLines((p) =>
+                              p.map((x, idx) => (idx === i ? { ...x, amountFrancs: e.target.value } : x))
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSplitLines((p) => (p.length > 1 ? p.filter((_, idx) => idx !== i) : p))
+                          }
+                          aria-label={t('deleteProductBtn')}
+                          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                   <Button

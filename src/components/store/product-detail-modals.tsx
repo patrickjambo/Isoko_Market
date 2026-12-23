@@ -246,11 +246,13 @@ export function EditProductDialog({
   categories,
   onClose,
   onSaved,
+  onRequestDelete,
 }: {
   product: ManagedStoreProduct | null;
   categories: StoreCategoryOption[];
   onClose: () => void;
   onSaved: () => void;
+  onRequestDelete?: (product: ManagedStoreProduct) => void;
 }) {
   const t = useTranslations('storeMgmt');
   const { toast } = useToast();
@@ -510,7 +512,7 @@ export function EditProductDialog({
                 ))}
               </Select>
             )}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Input
                 type="number"
                 placeholder="+5 / -2"
@@ -533,18 +535,34 @@ export function EditProductDialog({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            {!product?.listingId ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => saveChanges(true)}
-                disabled={busy}
-              >
-                <Megaphone className="h-4 w-4" /> {t('promoteToMarketplaceBtn')}
-              </Button>
-            ) : (
-              <Badge variant="success">{t('linkedToMarketplace')}</Badge>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!product?.listingId ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => saveChanges(true)}
+                  disabled={busy}
+                >
+                  <Megaphone className="h-4 w-4" /> {t('promoteToMarketplaceBtn')}
+                </Button>
+              ) : (
+                <Badge variant="success">{t('linkedToMarketplace')}</Badge>
+              )}
+              {product && onRequestDelete && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => {
+                    onClose();
+                    onRequestDelete(product);
+                  }}
+                  disabled={busy}
+                >
+                  <Trash2 className="h-4 w-4" /> {t('deleteProductBtn')}
+                </Button>
+              )}
+            </div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose}>
                 {t('cancel')}

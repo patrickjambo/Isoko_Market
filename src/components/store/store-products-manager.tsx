@@ -8,6 +8,7 @@ import {
   Upload,
   Link2,
   Search,
+  Package,
   PackagePlus,
   Pencil,
   History,
@@ -15,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Tag,
+  Trash2,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -23,9 +25,15 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/toast';
 import { apiFetch } from '@/lib/admin-client';
 import { formatRWF } from '@/lib/utils';
-import { categoryFallbackImage } from '@/lib/listing-image';
 import {
   QuickAddProductDialog,
   BulkAddProductDialog,
@@ -44,6 +52,7 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
   const t = useTranslations('storeMgmt');
   const locale = useLocale();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   const [products, setProducts] = useState<ManagedStoreProduct[]>([]);
   const [total, setTotal] = useState(0);
@@ -64,6 +73,8 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
   const [restockTarget, setRestockTarget] = useState<ManagedStoreProduct | null>(null);
   const handledRestockIdRef = useRef<string | null>(null);
   const [editTarget, setEditTarget] = useState<ManagedStoreProduct | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedStoreProduct | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [movementsTarget, setMovementsTarget] = useState<{ open: boolean; productId?: string; name?: string }>({
     open: false,
   });
@@ -214,16 +225,19 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
         <>
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {products.map((p) => {
-              const hasPhoto = p.photoUrls.length > 0;
-              const img = hasPhoto ? p.photoUrls[0]! : categoryFallbackImage(p.category?.slug);
+              const photo = p.photoUrls[0];
               return (
                 <div
                   key={p.id}
                   className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
-                      <Image src={img} alt={p.name} fill sizes="48px" className="object-cover" />
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary/50 text-muted-foreground">
+                      {photo ? (
+                        <Image src={photo} alt={p.name} fill sizes="48px" className="object-cover" />
+                      ) : (
+                        <Package className="h-5 w-5" />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -310,8 +324,19 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
                           setMovementsTarget({ open: true, productId: p.id, name: p.name })
                         }
                         title={t('stockHistoryTitle')}
+                        aria-label={t('stockHistoryTitle')}
                       >
                         <History className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDeleteTarget(p)}
+                        title={t('deleteProductBtn')}
+                        aria-label={t('deleteProductBtn')}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -380,6 +405,7 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
         categories={categories}
         onClose={() => setEditTarget(null)}
         onSaved={loadProducts}
+        onRequestDelete={(prod) => setDeleteTarget(prod)}
       />
       <MovementsDialog
         productId={movementsTarget.productId}
@@ -387,6 +413,52 @@ export function StoreProductsManager({ categories }: { categories: StoreCategory
         open={movementsTarget.open}
         onClose={() => setMovementsTarget({ open: false })}
       />
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && !deleting && setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('deleteProductConfirmTitle')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              {t('deleteProductConfirmBody', { name: deleteTarget?.name ?? '' })}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!deleteTarget) return;
+                  setDeleting(true);
+                  try {
+                    await apiFetch(`/api/store/products/${deleteTarget.id}`, {
+                      method: 'DELETE',
+                    });
+                    toast(t('productDeletedMsg'), 'success');
+                    setDeleteTarget(null);
+                    await loadProducts();
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : 'Failed to delete product', 'error');
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {deleting ? t('deletingLabel') : t('deleteProductBtn')}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   Link2,
   Loader2,
   Boxes,
+  ChevronRight,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Link } from '@/i18n/routing';
@@ -151,26 +152,35 @@ export function StoreOverview() {
 
       {/* Compact, actionable KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <KpiCard label={t('kpiAvailableProducts')} value={String(overview.availableProducts)} />
         <KpiCard
+          href="/dashboard/store/products"
+          label={t('kpiAvailableProducts')}
+          value={String(overview.availableProducts)}
+        />
+        <KpiCard
+          href="/dashboard/store/pos?tab=history"
           label={t('kpiSalesToday')}
           value={formatRWF(overview.salesTodayAmount, locale)}
           hint={t('kpiSalesCount', { count: overview.salesTodayCount })}
         />
         <KpiCard
+          href="/dashboard/store/payments"
           label={t('kpiPaymentsToday')}
           value={formatRWF(overview.paymentsReceivedToday, locale)}
         />
         <KpiCard
+          href="/dashboard/store/payments"
           label={t('kpiOutstanding')}
           value={formatRWF(overview.outstandingBalance, locale)}
           hint={t('kpiOpenInvoices', { count: overview.outstandingCount })}
         />
         <KpiCard
+          href="/dashboard/store/orders"
           label={t('kpiPendingOrders')}
           value={String(overview.pendingOnlineOrders)}
         />
         <KpiCard
+          href="/dashboard/store/products?stock=low_stock"
           label={t('kpiStockAlerts')}
           value={`${overview.lowStockCount} / ${overview.outOfStockCount}`}
           hint={t('kpiLowOutHint')}
@@ -282,12 +292,32 @@ export function StoreOverview() {
   );
 }
 
-function KpiCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function KpiCard({
+  label,
+  value,
+  hint,
+  href,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  href: string;
+}) {
   return (
-    <Card className="p-3.5">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-bold text-foreground">{value}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
-    </Card>
+    <Link
+      href={href}
+      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Card className="h-full p-3.5 transition-colors hover:border-primary/50 hover:bg-secondary/30 group-active:scale-[0.99]">
+        <div className="flex items-start justify-between gap-1">
+          <p className="text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+            {label}
+          </p>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        </div>
+        <p className="mt-1 text-lg font-bold text-foreground">{value}</p>
+        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+      </Card>
+    </Link>
   );
 }

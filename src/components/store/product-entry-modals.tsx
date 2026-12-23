@@ -161,6 +161,11 @@ export function QuickAddProductDialog({
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <Label>{t('photosOptionalLabel')}</Label>
+            <ImageUploader value={photoUrls} onChange={setPhotoUrls} max={6} />
+          </div>
+
           <button
             type="button"
             onClick={() => setShowMore((v) => !v)}
@@ -251,10 +256,6 @@ export function QuickAddProductDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label>{t('photosOptionalLabel')}</Label>
-                <ImageUploader value={photoUrls} onChange={setPhotoUrls} max={6} />
               </div>
             </div>
           )}

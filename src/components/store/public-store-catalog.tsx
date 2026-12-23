@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { BuyNowButton } from '@/components/orders/buy-now-button';
 import { formatRWF, cn } from '@/lib/utils';
-import { categoryFallbackImage } from '@/lib/listing-image';
 
 export type PublicStoreProductItem = {
   id: string;
@@ -231,10 +230,7 @@ export function PublicStoreCatalog({
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {products.map((item) => {
-            const hasPhoto = item.photoUrls.length > 0;
-            const imgSrc = hasPhoto
-              ? item.photoUrls[0]!
-              : categoryFallbackImage(item.category?.slug);
+            const photo = item.photoUrls[0];
             const outOfStock = item.availableStock <= 0;
 
             return (
@@ -242,18 +238,31 @@ export function PublicStoreCatalog({
                 key={item.id}
                 className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm"
               >
-                <div className="relative aspect-square bg-muted">
-                  <Image
-                    src={imgSrc}
-                    alt={item.name}
-                    fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                    className={cn(
-                      'object-cover',
-                      !hasPhoto && 'opacity-80',
-                      outOfStock && 'opacity-60 grayscale'
-                    )}
-                  />
+                <div className="relative aspect-square bg-secondary/50">
+                  {photo ? (
+                    <Image
+                      src={photo}
+                      alt={item.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                      className={cn(
+                        'object-cover',
+                        outOfStock && 'opacity-60 grayscale'
+                      )}
+                    />
+                  ) : (
+                    <div
+                      className={cn(
+                        'flex h-full w-full flex-col items-center justify-center gap-1.5 p-3 text-center text-muted-foreground',
+                        outOfStock && 'opacity-60'
+                      )}
+                    >
+                      <Package className="h-8 w-8 opacity-50" />
+                      <span className="text-[11px] font-medium">
+                        {item.category ? item.category.name : t('noPhotoLabel')}
+                      </span>
+                    </div>
+                  )}
                   {outOfStock ? (
                     <Badge
                       variant="secondary"
@@ -266,7 +275,7 @@ export function PublicStoreCatalog({
                       {tm('stockLow', { count: item.availableStock })}
                     </Badge>
                   ) : null}
-                  {!hasPhoto && item.category && (
+                  {photo && item.category && (
                     <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-card/90 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                       <Tag className="h-2.5 w-2.5" /> {item.category.name}
                     </span>
